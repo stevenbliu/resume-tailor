@@ -1,1 +1,8 @@
-fastapi
+fastapi==0.112.0
+uvicorn[standard]==0.23.2
+python-dotenv==1.0.1
+supabase==1.6.0
+openai==1.29.0
+httpx==0.24.1
+pydantic==2.6.0
+python-jose==3.3.0
