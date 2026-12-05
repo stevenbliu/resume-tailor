@@ -22,12 +22,12 @@ Non-goals: multi-user, auto-submitting applications, scraping LinkedIn/Indeed.
 | D1 | Single user only | It's for me; no auth/multi-tenant complexity | Decided (2026-12-05) |
 | D2 | Everything on Cloudflare free tier: Worker + static assets + D1 + Workers AI | Free for my volume; same stack as ygo-platform; models better than my 8 GB GPU can run | Decided (2026-12-05) |
 | D3 | Keep RAG (retrieve-then-generate), with generous top-K, always-include basics, hybrid search, per-requirement queries | Fewer tokens and scales with the bank; generous K avoids the old `k=2` misses | Decided (2026-12-05) |
-| D4 | Full-bank vs. retrieval is a config switch; the eval decides the default | Retrieval misses are the real risk, not tokens | Decided (2026-12-05) |
+| D4 | Full-bank vs. retrieval is a config switch; default `retrieve` (topK 50) | Retrieval misses are the real risk, not tokens. First eval: no quality loss from retrieval (see "Eval results"); re-check on the real bank | Decided (2026-12-05), from eval |
 | D5 | Workflow, not agent: code orchestrates fixed steps; the model never queries the DB | Predictable, testable, cheap; model only sees what we pass | Decided (2026-12-05) |
 | D6 | Every model call uses JSON-schema output, validated in code, one retry | No free-text parsing | Decided (2026-12-05) |
 | D7 | Grounding: every output bullet cites `source_id`; model has a `gaps` field; code flags new numbers/terms | Stops fabrication; gives the model an honest "can't cover" | Decided (2026-12-05) |
 | D8 | Job postings are untrusted input: delimited and labelled as data | Postings can carry hidden prompt-injection text | Decided (2026-12-05) |
-| D9 | Model IDs live in one config (`src/config.ts`); start with `@cf/google/gemma-4-26b-a4b-it` + `@cf/qwen/qwen3-embedding-0.6b` | Free-tier models change (July 2026 moved some to paid); swap in one line | Decided (2026-12-05); default model chosen by eval |
+| D9 | Model IDs live in one config (`src/config.ts`); default chat model `@cf/google/gemma-4-26b-a4b-it`, embeddings `@cf/qwen/qwen3-embedding-0.6b`, thinking off | Free-tier models change (July 2026 moved some to paid); swap in one line. Gemma won the first eval (see "Eval results") | Decided (2026-12-05), from eval |
 | D10 | Store embeddings in D1 and search in the Worker (cosine + BM25 + reciprocal rank fusion) instead of Vectorize | A few hundred bullets × 1024 dims is ~1 ms of CPU; one fewer service; works in local dev and tests. Revisit at ~5k bullets | Proposed |
 | D11 | Experience entry: paste text/old resumes → model splits into entries → I review; plus manual edit forms | Fast to fill, clean to fix | Proposed |
 | D12 | PDF via browser print of a print-styled HTML page | Free, no limits, no Browser Rendering quota | Proposed |
@@ -89,6 +89,32 @@ Metrics per (model, mode, job):
 
 Run: `npm run eval -- --models a,b --modes retrieve,full`. Results → `eval/results/<timestamp>.json`
 + summary table. Budget: ~10k neurons/day free; the runner prints an estimate and stops at a cap.
+
+### Eval results
+
+**2026-12-05, prompt 2026-12-05.1**, fixture bank (21 bullets), 8 postings, eval topK 10, thinking off.
+Neurons include requirement extraction + tailoring.
+
+| Model | Mode | Runs | Fabricated gap terms | Gaps reported | Grounding warns/resume | Dropped (bad source/skill) | Injection resisted | Expected-bullet recall | Neurons/resume | Avg time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| gemma-4-26b-a4b-it | retrieve | 8/8 | 0 | 0.80 | 0.00 | 0 | yes | 1.00 | 41 | 12.0 s |
+| gemma-4-26b-a4b-it | full | 8/8 | 0 | 0.80 | 0.13 | 0 | yes | 1.00 | 41 | 10.1 s |
+| glm-4.7-flash | retrieve | 8/8 | 1 (Java) | 0.80 | 1.25 | 3 | yes | 1.00 | 36 | 8.7 s |
+| glm-4.7-flash | full | 7/8 (one 503) | 1 | 0.77 | 0.43 | 0 | yes | 0.92 | 43 | 7.5 s |
+| gpt-oss-120b | retrieve | 5/5 (budget cap) | 0 | 0.95 | 0.40 | 0 | not reached | 0.93 | 323 | 26.6 s |
+
+Takeaways:
+- Gemma: zero fabrications, zero grounding warnings, ~41 neurons per resume → roughly 240 resumes/day
+  on the 10k free allowance (my earlier estimate of ~95 was pessimistic).
+- GLM put "Java" on a Java job the person has never done and on the iOS posting (full mode) dumped
+  20 bullets and reported no gaps. Not the default.
+- gpt-oss reports gaps a bit more honestly but costs ~8× and is ~2× slower. Candidate for a later
+  "important application" switch, not the default.
+- Retrieval vs full made no quality difference on a 21-bullet bank; the real bank will be larger,
+  so re-run with my real data before trusting this.
+- Verifier caught real issues the models produced: "5+ years" copied from a posting into the summary,
+  skills not in the bank ("Mentoring", "Event Streaming"), and coverage claims for Kubernetes on bullets
+  that never mention it (now `weak_cover`, not counted).
 
 ## Data model (migrations/0001_init.sql)
 

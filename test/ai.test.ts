@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { AiError, chatJson, extractContent, jsonSchemaFor, parseJsonLoose } from "../src/ai.ts";
+import { AiError, chatJson, extractContent, jsonSchemaFor, parseJsonLoose, withRetry } from "../src/ai.ts";
 
 const S = z.object({ answer: z.string(), n: z.number() });
 
@@ -59,6 +59,19 @@ describe("chatJson", () => {
     expect(r.data.n).toBe(1);
     expect(r.usage.neurons).toBe(5);
     expect(seen[1].at(-1).content).toMatch(/invalid.*n/);
+  });
+
+  it("withRetry retries transient errors once and passes others through", async () => {
+    let n = 0;
+    const flaky = withRetry(async () => {
+      if (n++ === 0) throw new Error("3040: Out of capacity");
+      return "ok";
+    }, 0);
+    expect(await flaky("m", {})).toBe("ok");
+    const bad = withRetry(async () => {
+      throw new Error("5035 requires paid plan");
+    }, 0);
+    await expect(bad("m", {})).rejects.toThrow(/5035/);
   });
 
   it("throws after two failures", async () => {

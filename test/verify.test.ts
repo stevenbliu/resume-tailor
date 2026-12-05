@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Requirement, TailoredResume } from "../src/types.ts";
-import { numbersIn, specificTerms, verify } from "../src/verify.ts";
+import { numbersIn, specificTerms, supports, verify } from "../src/verify.ts";
 import { fixtureBank } from "./helpers.ts";
 
 const { profile, roles, bullets } = fixtureBank();
@@ -51,6 +51,23 @@ describe("verify", () => {
     });
     expect(r.flags.filter((f) => f.code === "new_number").map((f) => f.message)).toEqual(['"90" is not in the source bullet.']);
     expect(r.flags.some((f) => f.code === "new_term" && f.message.includes("Kubernetes"))).toBe(true);
+  });
+
+  it("does not count coverage claims the source can't support", () => {
+    const r = verify({
+      resume: base({ sections: [{ role_id: "r_ledgerly", bullets: [{ source_id: "b_l1", text: bulletMap.get("b_l1")!.text, covers: ["R1", "R2"] }] }] }),
+      bullets: bulletMap, roles: roleMap, profile, requirements: reqs,
+    });
+    expect(r.clean.sections[0].bullets[0].covers).toEqual(["R1"]);
+    expect(r.flags.some((f) => f.code === "weak_cover" && f.message.includes("Kubernetes"))).toBe(true);
+  });
+
+  it("supports() matches stems and multi-word keywords", () => {
+    const src = "mentored 3 junior engineers through weekly code reviews";
+    expect(supports({ id: "x", text: "", kind: "nice", keywords: ["mentoring"] }, src)).toBe(true);
+    expect(supports({ id: "x", text: "", kind: "nice", keywords: ["code review"] }, src)).toBe(true);
+    expect(supports({ id: "x", text: "", kind: "nice", keywords: ["Kubernetes"] }, src)).toBe(false);
+    expect(supports({ id: "x", text: "", kind: "nice", keywords: [] }, src)).toBe(true);
   });
 
   it("drops skills that are nowhere in the bank", () => {

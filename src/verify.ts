@@ -32,6 +32,26 @@ export function specificTerms(text: string): string[] {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ");
 
+/**
+ * Does a source plausibly support a requirement? Requirements with keywords need at least one
+ * keyword in the source (loose prefix match, so "mentoring" matches "mentored"). Requirements
+ * without keywords are not checked.
+ */
+export function supports(req: Requirement, normalisedSource: string): boolean {
+  if (!req.keywords.length) return true;
+  const srcWords = normalisedSource.split(/\s+/).filter(Boolean);
+  return req.keywords.some((k) => {
+    const kw = norm(k).trim();
+    if (!kw) return false;
+    if (normalisedSource.includes(kw)) return true;
+    const parts = kw.split(/\s+/);
+    return parts.every((p) => {
+      const stem = p.slice(0, Math.max(4, Math.min(p.length, 6)));
+      return srcWords.some((w) => w.startsWith(stem) || (w.length >= 4 && p.startsWith(w)));
+    });
+  });
+}
+
 export interface VerifyInput {
   resume: TailoredResume;
   bullets: Map<string, Bullet>;
@@ -50,6 +70,7 @@ export interface VerifyResult {
 export function verify({ resume, bullets, roles, profile, requirements }: VerifyInput): VerifyResult {
   const flags: Flag[] = [];
   const reqIds = new Set(requirements.map((r) => r.id));
+  const reqById = new Map(requirements.map((r) => [r.id, r]));
   const used = new Set<string>();
   const byRole = new Map<string, TailoredResume["sections"][number]["bullets"]>();
 
@@ -77,7 +98,13 @@ export function verify({ resume, bullets, roles, profile, requirements }: Verify
       for (const t of specificTerms(tb.text)) {
         if (!sourceText.includes(norm(t).trim())) flags.push({ level: "warn", code: "new_term", message: `"${t}" is not in the source bullet.`, source_id: src.id });
       }
-      const covers = tb.covers.filter((c) => reqIds.has(c));
+      const covers = tb.covers.filter((c) => {
+        const req = reqById.get(c);
+        if (!req) return false;
+        if (supports(req, sourceText)) return true;
+        flags.push({ level: "info", code: "weak_cover", message: `Not counted as covering "${req.text}": none of its keywords are in the source.`, source_id: src.id });
+        return false;
+      });
       const list = byRole.get(src.role_id) ?? [];
       list.push({ ...tb, covers });
       byRole.set(src.role_id, list);

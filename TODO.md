@@ -1,8 +1,10 @@
 # TODO (queue: top = next)
 
-- Run first model eval (gemma / glm, retrieve vs full) and pick defaults — done when DESIGN.md D9/D4 updated with numbers
 - Seed my real experience bank (paste old resumes into Import) — done when bank has every role
 - Tailor for 3 real postings and fix what's annoying — done when I'd send the output as-is
+- Re-run eval on a copy of the real bank (retrieve vs full) — done when D4 confirmed or changed
+- Eval: grow to 10+ postings and finish gpt-oss run incl. injection job — done when all 3 models have 8/8 runs
+- Summary often echoes posting phrasing ("5+ years"); tighten prompt — done when summary_* warns ≈ 0 in eval
 - Job tracker statuses + notes UI polish — done when I can see all applications by status
 - Cover letter + "why us?" answer drafts per job — done when grounded drafts save with the job
 - Deploy behind Cloudflare Access — done when reachable only by me (wait for go-ahead)

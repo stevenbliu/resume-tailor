@@ -126,8 +126,22 @@ export async function chatJson<T>(run: RunFn, req: ChatRequest<T>): Promise<Chat
 
 const EMBED_BATCH = 50;
 
+/** Retry transient Workers AI failures (capacity 3040 / 429 / 5xx) once after a short pause. */
+export function withRetry(run: RunFn, delayMs = 1500): RunFn {
+  return async (model, input) => {
+    try {
+      return await run(model, input);
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e);
+      if (!/3040|capacity|429|5\d\d|timeout|network/i.test(msg)) throw e;
+      await new Promise((r) => setTimeout(r, delayMs));
+      return run(model, input);
+    }
+  };
+}
+
 export function workersAi(ai: Ai): AiClient {
-  const run: RunFn = (model, input) => (ai as any).run(model, input);
+  const run: RunFn = withRetry((model, input) => (ai as any).run(model, input));
   return {
     chat: (req) => chatJson(run, req),
     async embed(model, texts) {

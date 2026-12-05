@@ -14,7 +14,7 @@ const arg = (name: string, def: string) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
 };
 const BASE = arg("base", "http://localhost:8788");
-const models = arg("models", "gemma,glm").split(",").map((m) => MODEL_ALIASES[m] ?? m);
+const models = arg("models", "gemma,glm").split(",").map((m: string) => MODEL_ALIASES[m] ?? m);
 const modes = arg("modes", "retrieve,full").split(",");
 const budget = Number(arg("budget", "4000"));
 // The fixture bank has 21 bullets; topK 10 makes retrieval actually choose.
