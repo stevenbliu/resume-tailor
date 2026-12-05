@@ -1,0 +1,63 @@
+{
+  "profile": {
+    "name": "Jordan Rivera",
+    "email": "jordan.rivera@example.com",
+    "phone": "555-0100",
+    "location": "Austin, TX",
+    "headline": "Backend engineer focused on data-heavy services",
+    "links": ["github.com/jordan-rivera-example"],
+    "skills": ["Python", "Go", "TypeScript", "SQL", "PostgreSQL", "Kafka", "Redis", "AWS", "Docker", "Airflow", "React", "Node.js", "Linux", "Git", "pandas", "scikit-learn", "REST APIs", "gRPC", "CI/CD"]
+  },
+  "roles": [
+    {
+      "id": "r_ledgerly", "kind": "job", "title": "Senior Backend Engineer", "org": "Ledgerly", "location": "Austin, TX", "start": "2022-03", "end": "Present",
+      "bullets": [
+        { "id": "b_l1", "text": "Designed and built a Go event-ingestion service on Kafka that processes 40k payment events per second with exactly-once writes to PostgreSQL", "skills": ["Go", "Kafka", "PostgreSQL"] },
+        { "id": "b_l2", "text": "Cut p99 API latency from 850ms to 120ms by adding Redis caching and rewriting the three slowest SQL queries", "skills": ["Redis", "SQL", "PostgreSQL"] },
+        { "id": "b_l3", "text": "Led a team of 4 engineers through the migration from a Python monolith to Go microservices over 9 months with zero downtime", "skills": ["Go", "Python"] },
+        { "id": "b_l4", "text": "Introduced gRPC contracts between 6 internal services and wrote the shared client library", "skills": ["gRPC", "Go"] },
+        { "id": "b_l5", "text": "Set up GitHub Actions CI/CD with automated Docker builds and staged rollouts to AWS ECS", "skills": ["CI/CD", "Docker", "AWS"] },
+        { "id": "b_l6", "text": "Ran the on-call rotation for payments and wrote runbooks that reduced mean time to recovery from 2 hours to 25 minutes", "skills": [] },
+        { "id": "b_l7", "text": "Mentored 3 junior engineers through weekly code reviews and pairing sessions", "skills": [] },
+        { "id": "b_l8", "text": "Partnered with finance to design a double-entry ledger schema in PostgreSQL used for monthly reconciliation", "skills": ["PostgreSQL", "SQL"] }
+      ]
+    },
+    {
+      "id": "r_shipfast", "kind": "job", "title": "Software Engineer", "org": "ShipFast Logistics", "location": "Remote", "start": "2019-07", "end": "2022-02",
+      "bullets": [
+        { "id": "b_s1", "text": "Built Python REST APIs for shipment tracking used by 1,200 business customers", "skills": ["Python", "REST APIs"] },
+        { "id": "b_s2", "text": "Wrote Airflow pipelines that load carrier data into the Postgres warehouse every 15 minutes", "skills": ["Airflow", "Python", "PostgreSQL"] },
+        { "id": "b_s3", "text": "Built the internal operations dashboard in React and TypeScript, replacing a spreadsheet workflow", "skills": ["React", "TypeScript"] },
+        { "id": "b_s4", "text": "Containerised 12 legacy services with Docker and moved them from bare metal to AWS EC2", "skills": ["Docker", "AWS"] },
+        { "id": "b_s5", "text": "Added structured logging and alerting, cutting customer-reported incidents by 30%", "skills": [] },
+        { "id": "b_s6", "text": "Wrote a Node.js webhook service that notifies customers of delivery exceptions", "skills": ["Node.js", "TypeScript"] }
+      ]
+    },
+    {
+      "id": "r_metro", "kind": "job", "title": "Data Analyst Intern", "org": "Metro Transit Authority", "location": "Austin, TX", "start": "2018-06", "end": "2018-12",
+      "bullets": [
+        { "id": "b_m1", "text": "Analysed 2 years of ridership data with pandas to recommend schedule changes on 5 bus routes", "skills": ["pandas", "Python"] },
+        { "id": "b_m2", "text": "Built weekly SQL reports for the planning team", "skills": ["SQL"] }
+      ]
+    },
+    {
+      "id": "r_delay", "kind": "project", "title": "Flight Delay Predictor", "org": "Personal project", "location": "", "start": "2021", "end": "2021",
+      "bullets": [
+        { "id": "b_p1", "text": "Trained a scikit-learn gradient boosting model on public flight data to predict delays, reaching 0.81 AUC", "skills": ["scikit-learn", "Python"] },
+        { "id": "b_p2", "text": "Served predictions from a small Flask API on a Linux VPS", "skills": ["Python", "Linux"] }
+      ]
+    },
+    {
+      "id": "r_cli", "kind": "project", "title": "pgsnap", "org": "Open source", "location": "", "start": "2023", "end": "Present",
+      "bullets": [
+        { "id": "b_c1", "text": "Maintain a Go CLI for point-in-time PostgreSQL snapshots with 300 GitHub stars", "skills": ["Go", "PostgreSQL"] }
+      ]
+    },
+    {
+      "id": "r_ut", "kind": "education", "title": "B.S. Computer Science", "org": "University of Texas at Austin", "location": "Austin, TX", "start": "2015", "end": "2019",
+      "bullets": [
+        { "id": "b_u1", "text": "Coursework: distributed systems, databases, machine learning", "skills": [] }
+      ]
+    }
+  ]
+}

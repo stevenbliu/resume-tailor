@@ -1,0 +1,256 @@
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const csv = (s) => String(s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const STATUSES = ["saved", "tailored", "applied", "interview", "offer", "rejected", "withdrawn"];
+const KINDS = ["job", "project", "education", "other"];
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("on");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove("on"), 2600);
+}
+
+async function api(method, path, body) {
+  const res = await fetch(path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+async function busy(btn, fn) {
+  btn.disabled = true;
+  btn.classList.add("spin");
+  try {
+    return await fn();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("spin");
+  }
+}
+
+const neurons = (u) => (u && u.neurons ? ` · ${Math.round(u.neurons)} neurons` : "");
+
+// ---------- tabs ----------
+document.querySelectorAll("nav.tabs button").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach((x) => x.classList.toggle("on", x === b));
+    document.querySelectorAll("section.tab").forEach((s) => s.classList.toggle("on", s.id === `tab-${b.dataset.tab}`));
+    if (b.dataset.tab === "bank") loadBank();
+  }),
+);
+
+// ---------- jobs ----------
+async function loadJobs() {
+  const jobs = await api("GET", "/api/jobs");
+  $("#jobs").innerHTML =
+    jobs
+      .map(
+        (j) => `<tr data-id="${j.id}">
+      <td><a href="#" data-open="${j.id}">${esc(j.company || "—")}</a></td><td>${esc(j.title)}</td>
+      <td><select data-status="${j.id}">${STATUSES.map((s) => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+      <td>${j.resumes}</td><td><button class="icon" title="Delete" data-del="${j.id}">✕</button></td></tr>`,
+      )
+      .join("") || `<tr><td colspan="5" class="muted">No jobs yet.</td></tr>`;
+}
+
+$("#jobs").addEventListener("click", async (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open) {
+    e.preventDefault();
+    showJob(open.dataset.open);
+  }
+  const del = e.target.closest("[data-del]");
+  if (del && confirm("Delete this job and its resumes?")) {
+    await api("DELETE", `/api/jobs/${del.dataset.del}`);
+    $("#job-detail").innerHTML = "";
+    loadJobs();
+  }
+});
+$("#jobs").addEventListener("change", async (e) => {
+  const s = e.target.closest("[data-status]");
+  if (s) await api("PATCH", `/api/jobs/${s.dataset.status}`, { status: s.value });
+});
+
+$("#add-job").addEventListener("click", (e) =>
+  busy(e.target, async () => {
+    const { job, usage } = await api("POST", "/api/jobs", { posting: $("#posting").value, url: $("#posting-url").value });
+    $("#posting").value = "";
+    $("#posting-url").value = "";
+    toast(`Read ${job.requirements.length} requirements${neurons(usage)}`);
+    await loadJobs();
+    showJob(job.id);
+  }),
+);
+
+async function showJob(id) {
+  const { job, resumes } = await api("GET", `/api/jobs/${id}`);
+  const el = $("#job-detail");
+  el.innerHTML = `<div class="card">
+    <div class="row"><h3 class="grow" style="margin:0">${esc(job.title)} · ${esc(job.company)}</h3>
+      ${job.url ? `<a href="${esc(job.url)}" target="_blank" rel="noopener">posting ↗</a>` : ""}
+      <select id="mode" title="Retrieval mode"><option value="retrieve">search bank</option><option value="full">whole bank</option></select>
+      <button class="btn primary" id="tailor">Tailor resume</button></div>
+    <div style="margin:10px 0">${job.requirements.map((r) => `<span class="pill ${r.kind}" title="${esc(r.keywords.join(", "))}">${esc(r.id)} ${esc(r.text)}</span>`).join("")}</div>
+    <label>Notes</label><textarea id="notes" style="min-height:50px">${esc(job.notes)}</textarea>
+    <div id="resumes" style="margin-top:10px">${resumes.map(resumeRow).join("") || `<span class="muted">No resumes yet.</span>`}</div>
+  </div>`;
+  $("#notes").addEventListener("change", (e) => api("PATCH", `/api/jobs/${id}`, { notes: e.target.value }));
+  $("#tailor").addEventListener("click", (e) =>
+    busy(e.target, async () => {
+      const out = await api("POST", `/api/jobs/${id}/tailor`, { config: { mode: $("#mode").value } });
+      toast(`${out.stats.bullets} bullets, ${out.stats.mustCovered}/${out.stats.mustTotal} must-haves${neurons(out.usage)}`);
+      await api("PATCH", `/api/jobs/${id}`, { status: "tailored" }).catch(() => {});
+      window.open(`/resume.html?id=${out.id}`, "_blank");
+      showJob(id);
+      loadJobs();
+    }),
+  );
+}
+
+function resumeRow(r) {
+  const errs = r.flags.filter((f) => f.level !== "info").length;
+  const s = r.usage?.stats;
+  return `<div class="row" style="padding:4px 0"><a href="/resume.html?id=${r.id}" target="_blank">${esc(r.created_at)}</a>
+    <span class="muted">${esc(r.model.split("/").pop())} · ${r.mode}${s ? ` · ${s.mustCovered}/${s.mustTotal} must-haves` : ""}</span>
+    <span class="pill">${errs} flag${errs === 1 ? "" : "s"}</span></div>`;
+}
+
+// ---------- experience bank ----------
+let bank = { profile: null, roles: [], bullets: [] };
+
+async function loadBank() {
+  bank = await api("GET", "/api/state");
+  renderProfile();
+  renderRoles();
+}
+
+function renderProfile() {
+  const p = bank.profile;
+  const f = (k, label, v = p[k]) => `<div class="grow"><label>${label}</label><input data-p="${k}" value="${esc(v)}"></div>`;
+  $("#profile").innerHTML = `<div class="row">${f("name", "Name")}${f("email", "Email")}${f("phone", "Phone")}${f("location", "Location")}</div>
+    <div class="row" style="margin-top:8px">${f("headline", "Headline")}${f("links", "Links (comma separated)", p.links.join(", "))}</div>
+    <div class="row" style="margin-top:8px">${f("skills", "All skills (comma separated)", p.skills.join(", "))}</div>`;
+}
+$("#profile").addEventListener("change", async () => {
+  const v = (k) => $(`[data-p="${k}"]`).value;
+  bank.profile = await api("PUT", "/api/profile", {
+    name: v("name"), email: v("email"), phone: v("phone"), location: v("location"), headline: v("headline"),
+    links: csv(v("links")), skills: csv(v("skills")),
+  });
+  toast("Profile saved");
+});
+
+function roleCard(r, bullets) {
+  return `<div class="card" data-role="${r.id}">
+    <div class="role-head">
+      <div><label>Kind</label><select data-f="kind">${KINDS.map((k) => `<option ${k === r.kind ? "selected" : ""}>${k}</option>`).join("")}</select></div>
+      <div><label>Title</label><input data-f="title" value="${esc(r.title)}"></div>
+      <div><label>Organisation</label><input data-f="org" value="${esc(r.org)}"></div>
+      <div><label>Start</label><input data-f="start" value="${esc(r.start)}" placeholder="2023-06"></div>
+      <div><label>End</label><input data-f="end" value="${esc(r.end)}" placeholder="Present"></div>
+      <button class="icon" data-delrole title="Delete role">✕</button>
+    </div>
+    <ul class="bullets">${bullets.map(bulletRow).join("")}</ul>
+    <button class="btn" data-addbullet style="margin-top:6px">+ Bullet</button>
+  </div>`;
+}
+const bulletRow = (b) => `<li data-bullet="${b.id}"><textarea data-b="text">${esc(b.text)}</textarea>
+  <input class="skills" data-b="skills" placeholder="skills" value="${esc(b.skills.join(", "))}"><button class="icon" data-delbullet title="Delete">✕</button></li>`;
+
+function renderRoles() {
+  $("#roles").innerHTML = bank.roles.map((r) => roleCard(r, bank.bullets.filter((b) => b.role_id === r.id))).join("");
+  $("#bank-count").textContent = `${bank.roles.length} roles · ${bank.bullets.length} bullets`;
+}
+
+const newId = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+
+$("#add-role").addEventListener("click", async () => {
+  const r = await api("PUT", `/api/roles/${newId("r")}`, { kind: "job", title: "New role", sort: bank.roles.length });
+  bank.roles.push(r);
+  renderRoles();
+});
+
+$("#roles").addEventListener("change", async (e) => {
+  const card = e.target.closest("[data-role]");
+  const li = e.target.closest("[data-bullet]");
+  if (li) {
+    const text = $('[data-b="text"]', li).value.trim();
+    if (!text) return;
+    await api("PUT", `/api/bullets/${li.dataset.bullet}`, { role_id: card.dataset.role, text, skills: csv($('[data-b="skills"]', li).value) });
+    toast("Bullet saved");
+    return;
+  }
+  if (card) {
+    const role = bank.roles.find((r) => r.id === card.dataset.role);
+    card.querySelectorAll(".role-head [data-f]").forEach((i) => (role[i.dataset.f] = i.value));
+    await api("PUT", `/api/roles/${role.id}`, role);
+    toast("Role saved");
+  }
+});
+
+$("#roles").addEventListener("click", async (e) => {
+  const card = e.target.closest("[data-role]");
+  if (e.target.closest("[data-addbullet]")) {
+    $(".bullets", card).insertAdjacentHTML("beforeend", bulletRow({ id: newId("b"), text: "", skills: [] }));
+  } else if (e.target.closest("[data-delbullet]")) {
+    const li = e.target.closest("[data-bullet]");
+    await api("DELETE", `/api/bullets/${li.dataset.bullet}`);
+    li.remove();
+  } else if (e.target.closest("[data-delrole]") && confirm("Delete this role and its bullets?")) {
+    await api("DELETE", `/api/roles/${card.dataset.role}`);
+    loadBank();
+  }
+});
+
+// ---------- import ----------
+let proposal = null;
+
+$("#split").addEventListener("click", (e) =>
+  busy(e.target, async () => {
+    const { data, usage } = await api("POST", "/api/import/split", { text: $("#import-text").value });
+    proposal = data;
+    renderProposal();
+    toast(`Found ${data.roles.length} roles${neurons(usage)}`);
+  }),
+);
+
+function renderProposal() {
+  const roles = proposal.roles
+    .map(
+      (r, ri) => `<div class="card" data-pr="${ri}"><div class="row"><input type="checkbox" checked data-keep style="width:auto">
+      <select data-f="kind" style="width:110px">${KINDS.map((k) => `<option ${k === r.kind ? "selected" : ""}>${k}</option>`).join("")}</select>
+      <input data-f="title" value="${esc(r.title)}" class="grow"><input data-f="org" value="${esc(r.org)}" class="grow">
+      <input data-f="start" value="${esc(r.start)}" style="width:90px"><input data-f="end" value="${esc(r.end)}" style="width:90px"></div>
+      <ul class="bullets">${r.bullets
+        .map((b) => `<li><input type="checkbox" checked data-keepb style="width:auto"><textarea data-b="text">${esc(b.text)}</textarea><input class="skills" data-b="skills" value="${esc(b.skills.join(", "))}"></li>`)
+        .join("")}</ul></div>`,
+    )
+    .join("");
+  const p = proposal.profile || {};
+  $("#import-review").innerHTML = `<div class="card"><b>Review</b> <span class="muted">Untick anything wrong, edit text, then save. Profile fields only fill blanks.</span>
+    <div class="muted" style="margin-top:6px">${esc([p.name, p.email, p.location].filter(Boolean).join(" · "))}${p.skills?.length ? ` · ${p.skills.length} skills` : ""}</div>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="commit">Save to experience bank</button></div></div>${roles}`;
+  $("#commit").addEventListener("click", (e) =>
+    busy(e.target, async () => {
+      const roles = [...document.querySelectorAll("[data-pr]")]
+        .filter((c) => $("[data-keep]", c).checked)
+        .map((c) => {
+          const r = Object.fromEntries([...c.querySelectorAll("[data-f]")].map((i) => [i.dataset.f, i.value]));
+          r.bullets = [...c.querySelectorAll("li")]
+            .filter((li) => $("[data-keepb]", li).checked)
+            .map((li) => ({ text: $('[data-b="text"]', li).value, skills: csv($('[data-b="skills"]', li).value) }));
+          return r;
+        });
+      const out = await api("POST", "/api/import/commit", { profile: proposal.profile, roles });
+      toast(`Saved ${out.bullets} bullets`);
+      $("#import-review").innerHTML = "";
+      $("#import-text").value = "";
+    }),
+  );
+}
+
+loadJobs();

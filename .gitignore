@@ -1,13 +1,8 @@
-.vercel
+node_modules/
+.wrangler/
+dist/
 *.log
-*.pyc
-__pycache__
-
-# Environments 
-.env 
-.venv 
-env/ 
-venv/ 
-ENV/ 
-env.bak/ 
-venv.bak/ 
+.env
+.dev.vars
+eval/private/
+eval/results/

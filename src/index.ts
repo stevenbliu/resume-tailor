@@ -1,0 +1,217 @@
+import { Hono } from "hono";
+import { AiError, workersAi, type AiClient } from "./ai.ts";
+import { CHAT_MODELS, DEFAULT_CONFIG, resolveConfig, type RunConfig } from "./config.ts";
+import * as db from "./db.ts";
+import { bulletEmbedText, extractRequirements, splitImport, tailor } from "./pipeline.ts";
+import type { Bullet, Role, RoleKind } from "./types.ts";
+
+type Env = { DB: D1Database; AI: Ai; ASSETS: Fetcher };
+
+const app = new Hono<{ Bindings: Env; Variables: { ai: AiClient } }>();
+
+app.use("/api/*", async (c, next) => {
+  c.set("ai", workersAi(c.env.AI));
+  await next();
+});
+
+app.onError((err, c) => {
+  if (err instanceof AiError) return c.json({ error: err.message }, 502);
+  console.error(err);
+  return c.json({ error: (err as Error).message ?? "internal error" }, 500);
+});
+
+const KINDS: RoleKind[] = ["job", "project", "education", "other"];
+const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
+const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === "string").map((x) => x.slice(0, 200)) : []);
+
+function cleanRole(raw: any, id?: string): Role {
+  return {
+    id: id ?? (typeof raw.id === "string" && raw.id ? raw.id : db.newId("r")),
+    kind: KINDS.includes(raw.kind) ? raw.kind : "job",
+    title: str(raw.title, 200),
+    org: str(raw.org, 200),
+    location: str(raw.location, 200),
+    start: str(raw.start, 20),
+    end: str(raw.end, 20),
+    summary: str(raw.summary, 1000),
+    sort: Number.isFinite(raw.sort) ? raw.sort : 0,
+  };
+}
+
+async function embedAndSave(c: { env: Env; get: (k: "ai") => AiClient }, cfg: RunConfig, bullets: Bullet[]) {
+  const roles = new Map((await db.listRoles(c.env.DB)).map((r) => [r.id, r]));
+  const { vectors, usage } = await c.get("ai").embed(cfg.embedModel, bullets.map((b) => bulletEmbedText(b, roles.get(b.role_id))));
+  await db.upsertBullets(
+    c.env.DB,
+    bullets.map((b, i) => ({ ...b, embedding: vectors[i], embed_model: cfg.embedModel })),
+  );
+  return usage;
+}
+
+app.get("/api/config", (c) => c.json({ defaults: DEFAULT_CONFIG, chatModels: CHAT_MODELS }));
+
+app.get("/api/state", async (c) => {
+  const [profile, roles, bullets] = await Promise.all([db.getProfile(c.env.DB), db.listRoles(c.env.DB), db.listBullets(c.env.DB, false)]);
+  return c.json({ profile, roles, bullets });
+});
+
+app.put("/api/profile", async (c) => {
+  const b = await c.req.json<any>();
+  const p = await db.putProfile(c.env.DB, {
+    name: str(b.name, 200),
+    email: str(b.email, 200),
+    phone: str(b.phone, 50),
+    location: str(b.location, 200),
+    headline: str(b.headline, 300),
+    links: strs(b.links),
+    skills: strs(b.skills),
+  });
+  return c.json(p);
+});
+
+app.put("/api/roles/:id", async (c) => {
+  const role = cleanRole(await c.req.json(), c.req.param("id"));
+  if (!role.title) return c.json({ error: "title required" }, 400);
+  await db.upsertRole(c.env.DB, role);
+  return c.json(role);
+});
+
+app.delete("/api/roles/:id", async (c) => {
+  await db.deleteRole(c.env.DB, c.req.param("id"));
+  return c.json({ ok: true });
+});
+
+app.put("/api/bullets/:id", async (c) => {
+  const b = await c.req.json<any>();
+  const bullet: Bullet = { id: c.req.param("id"), role_id: str(b.role_id, 50), text: str(b.text, 1000).trim(), skills: strs(b.skills) };
+  if (!bullet.role_id || !bullet.text) return c.json({ error: "role_id and text required" }, 400);
+  const usage = await embedAndSave(c, DEFAULT_CONFIG, [bullet]);
+  return c.json({ bullet, usage });
+});
+
+app.delete("/api/bullets/:id", async (c) => {
+  await db.deleteBullet(c.env.DB, c.req.param("id"));
+  return c.json({ ok: true });
+});
+
+app.post("/api/import/split", async (c) => {
+  const b = await c.req.json<any>();
+  const text = str(b.text, 60000);
+  if (text.trim().length < 20) return c.json({ error: "paste some text first" }, 400);
+  const r = await splitImport(c.get("ai"), text, resolveConfig(b.config));
+  return c.json(r);
+});
+
+/** Save reviewed roles + bullets (from split, or a fixture). Embeds every bullet. */
+app.post("/api/import/commit", async (c) => {
+  const b = await c.req.json<any>();
+  const cfg = resolveConfig(b.config);
+  if (b.replace === true) await c.env.DB.batch([c.env.DB.prepare("DELETE FROM bullets"), c.env.DB.prepare("DELETE FROM roles")]);
+  if (b.profile && typeof b.profile === "object") {
+    const cur = await db.getProfile(c.env.DB);
+    const p = b.profile;
+    await db.putProfile(c.env.DB, {
+      name: str(p.name, 200) || cur.name,
+      email: str(p.email, 200) || cur.email,
+      phone: str(p.phone, 50) || cur.phone,
+      location: str(p.location, 200) || cur.location,
+      headline: str(p.headline, 300) || cur.headline,
+      links: [...new Set([...cur.links, ...strs(p.links)])],
+      skills: [...new Set([...cur.skills, ...strs(p.skills)])],
+    });
+  }
+  const bullets: Bullet[] = [];
+  const existing = await db.listRoles(c.env.DB);
+  let sort = existing.length;
+  for (const raw of Array.isArray(b.roles) ? b.roles : []) {
+    const role = cleanRole({ ...raw, sort: Number.isFinite(raw.sort) ? raw.sort : sort++ });
+    if (!role.title) continue;
+    await db.upsertRole(c.env.DB, role);
+    for (const rb of Array.isArray(raw.bullets) ? raw.bullets : []) {
+      const text = str(rb.text, 1000).trim();
+      if (text) bullets.push({ id: typeof rb.id === "string" && rb.id ? rb.id : db.newId("b"), role_id: role.id, text, skills: strs(rb.skills) });
+    }
+  }
+  const usage = bullets.length ? await embedAndSave(c, cfg, bullets) : null;
+  return c.json({ roles: (await db.listRoles(c.env.DB)).length, bullets: bullets.length, usage });
+});
+
+app.post("/api/reembed", async (c) => {
+  const bullets = await db.listBullets(c.env.DB, false);
+  const usage = bullets.length ? await embedAndSave(c, DEFAULT_CONFIG, bullets) : null;
+  return c.json({ bullets: bullets.length, usage });
+});
+
+app.get("/api/jobs", async (c) => c.json(await db.listJobs(c.env.DB)));
+
+app.post("/api/jobs", async (c) => {
+  const b = await c.req.json<any>();
+  const posting = str(b.posting, 40000).trim();
+  if (posting.length < 40) return c.json({ error: "paste the job posting text" }, 400);
+  const cfg = resolveConfig(b.config);
+  const { data, usage } = await extractRequirements(c.get("ai"), posting, cfg);
+  const job = {
+    id: db.newId("j"),
+    company: data.company,
+    title: data.title,
+    url: str(b.url, 1000),
+    posting,
+    requirements: data.requirements,
+    status: "saved",
+    notes: "",
+  };
+  await db.insertJob(c.env.DB, job);
+  return c.json({ job, usage });
+});
+
+app.get("/api/jobs/:id", async (c) => {
+  const job = await db.getJob(c.env.DB, c.req.param("id"));
+  if (!job) return c.json({ error: "not found" }, 404);
+  return c.json({ job, resumes: await db.listResumes(c.env.DB, job.id) });
+});
+
+app.patch("/api/jobs/:id", async (c) => {
+  const b = await c.req.json<any>();
+  const p: Record<string, unknown> = {};
+  for (const k of ["status", "notes", "company", "title", "url"] as const) if (typeof b[k] === "string") p[k] = str(b[k], 5000);
+  await db.updateJob(c.env.DB, c.req.param("id"), p);
+  return c.json({ ok: true });
+});
+
+app.delete("/api/jobs/:id", async (c) => {
+  await db.deleteJob(c.env.DB, c.req.param("id"));
+  return c.json({ ok: true });
+});
+
+app.post("/api/jobs/:id/tailor", async (c) => {
+  const job = await db.getJob(c.env.DB, c.req.param("id"));
+  if (!job) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  const cfg = resolveConfig(b?.config);
+  const [profile, roles, bullets] = await Promise.all([db.getProfile(c.env.DB), db.listRoles(c.env.DB), db.listBullets(c.env.DB, cfg.mode === "retrieve")]);
+  if (!bullets.length) return c.json({ error: "your experience bank is empty" }, 400);
+  const out = await tailor(c.get("ai"), { profile, roles, bullets, requirements: job.requirements, company: job.company, title: job.title }, cfg);
+  const id = db.newId("cv");
+  await db.insertResume(c.env.DB, {
+    id,
+    job_id: job.id,
+    content: out.resume,
+    flags: out.flags,
+    model: out.model,
+    prompt_version: out.prompt_version,
+    mode: out.mode,
+    usage: { ...out.usage, stats: out.stats, candidates: out.candidates.length },
+  });
+  return c.json({ id, ...out });
+});
+
+app.get("/api/resumes/:id", async (c) => {
+  const r = await db.getResume(c.env.DB, c.req.param("id"));
+  if (!r) return c.json({ error: "not found" }, 404);
+  const [profile, roles, job] = await Promise.all([db.getProfile(c.env.DB), db.listRoles(c.env.DB), db.getJob(c.env.DB, r.job_id)]);
+  return c.json({ resume: r, profile, roles, job: job && { id: job.id, company: job.company, title: job.title, requirements: job.requirements } });
+});
+
+app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
+
+export default app;

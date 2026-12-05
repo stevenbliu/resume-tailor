@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resume Tailor</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>Resume Tailor</h1>
+    <nav class="tabs">
+      <button data-tab="jobs" class="on">Jobs</button>
+      <button data-tab="bank">Experience</button>
+      <button data-tab="import">Import</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-jobs" class="tab on">
+      <div class="card">
+        <label for="posting">New job: paste the posting</label>
+        <textarea id="posting" placeholder="Paste the full job posting text…"></textarea>
+        <div class="row" style="margin-top:8px">
+          <input id="posting-url" class="grow" placeholder="Link (optional)" />
+          <button class="btn primary" id="add-job">Read posting</button>
+        </div>
+      </div>
+      <div id="job-detail"></div>
+      <div class="card">
+        <table class="jobs"><thead><tr><th>Company</th><th>Role</th><th>Status</th><th>Resumes</th><th></th></tr></thead><tbody id="jobs"></tbody></table>
+      </div>
+    </section>
+
+    <section id="tab-bank" class="tab">
+      <div class="card" id="profile"></div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" id="add-role">+ Role</button>
+        <span class="muted grow" id="bank-count"></span>
+      </div>
+      <div id="roles"></div>
+    </section>
+
+    <section id="tab-import" class="tab">
+      <div class="card">
+        <label for="import-text">Paste old resumes, LinkedIn text or notes. The AI splits it into entries; you review before anything is saved.</label>
+        <textarea id="import-text" style="min-height:220px"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="split">Split into entries</button></div>
+      </div>
+      <div id="import-review"></div>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

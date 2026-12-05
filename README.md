@@ -1,28 +1,39 @@
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fexamples%2Ftree%2Fmain%2Fpython%2Ffastapi&demo-title=FastAPI&demo-description=Use%20FastAPI%20on%20Vercel%20with%20Serverless%20Functions%20using%20the%20Python%20Runtime.&demo-url=https%3A%2F%2Fvercel-plus-fastapi.vercel.app%2F&demo-image=https://assets.vercel.com/image/upload/v1669994600/random/python.png)
+# Resume Tailor
 
-# FastAPI + Vercel
+Personal tool: keep every piece of experience in one bank, paste a job posting, get a one-page
+resume tailored to it where every line traces back to the bank. Runs on Cloudflare's free tier
+(Workers + D1 + Workers AI). Design and decisions: [docs/DESIGN.md](docs/DESIGN.md). Queue: [TODO.md](TODO.md).
 
-This example shows how to use FastAPI on Vercel with Serverless Functions using the [Python Runtime](https://vercel.com/docs/concepts/functions/serverless-functions/runtimes/python).
+## Run locally
 
-## Demo
-
-https://vercel-plus-fastapi.vercel.app/
-
-## How it Works
-
-This example uses the Asynchronous Server Gateway Interface (ASGI) with FastAPI to enable handling requests on Vercel with Serverless Functions.
-
-## Running Locally
-
-```bash
-npm i -g vercel
-vercel dev
+```sh
+npm install
+npm run db:migrate:local
+npm run dev            # http://localhost:8787
 ```
 
-Your FastAPI application is now available at `http://localhost:3000`.
+Workers AI calls always go to Cloudflare (they use your daily free allowance, ~10k neurons).
 
-## One-Click Deploy
+1. **Import**: paste old resumes / LinkedIn text → review the split → save.
+2. **Experience**: fix anything by hand; profile skills list lives here.
+3. **Jobs**: paste a posting → "Read posting" → "Tailor resume" → print to PDF from the resume page.
+   Check the "Gaps" and "Check these" panel before sending.
 
-Deploy the example using [Vercel](https://vercel.com?utm_source=github&utm_medium=readme&utm_campaign=vercel-examples):
+## Test
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fvercel%2Fexamples%2Ftree%2Fmain%2Fpython%2Ffastapi&demo-title=FastAPI&demo-description=Use%20FastAPI%20on%20Vercel%20with%20Serverless%20Functions%20using%20the%20Python%20Runtime.&demo-url=https%3A%2F%2Fvercel-plus-fastapi.vercel.app%2F&demo-image=https://assets.vercel.com/image/upload/v1669994600/random/python.png)
+```sh
+npm test               # unit tests, no network
+npm run typecheck
+```
+
+## Eval (compare models / retrieval modes)
+
+Uses a fictional person (`eval/fixtures/bank.json`) and 8 postings (`eval/fixtures/jobs.json`)
+in a separate local database, so your real data is never touched.
+
+```sh
+npm run dev:eval       # terminal 1: eval server on :8788
+node --experimental-strip-types eval/run.ts --models gemma,glm,gptoss --modes retrieve,full --budget 4000
+```
+
+Results go to `eval/results/` (gitignored) plus a summary table.
