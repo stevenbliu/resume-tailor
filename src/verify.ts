@@ -55,6 +55,14 @@ export function supports(req: Requirement, normalisedSource: string): boolean {
   });
 }
 
+/** Models sometimes echo the citation into the text ("… PostgreSQL. [source_id: b_l1]"). */
+export function stripCitations(text: string): string {
+  return text
+    .replace(/\s*[\[(]\s*(?:source(?:_id)?s?\s*[:=]\s*)?b_[a-z0-9_]+(?:\s*,\s*b_[a-z0-9_]+)*\s*[\])]/gi, "")
+    .replace(/\s+([.,;])/g, "$1")
+    .trim();
+}
+
 export interface VerifyInput {
   resume: TailoredResume;
   bullets: Map<string, Bullet>;
@@ -78,7 +86,8 @@ export function verify({ resume, bullets, roles, profile, requirements }: Verify
   const byRole = new Map<string, TailoredResume["sections"][number]["bullets"]>();
 
   for (const section of resume.sections) {
-    for (const tb of section.bullets) {
+    for (const raw of section.bullets) {
+      const tb = { ...raw, text: stripCitations(raw.text) };
       const src = bullets.get(tb.source_id);
       if (!src) {
         flags.push({ level: "error", code: "unknown_source", message: `Dropped a bullet citing unknown source "${tb.source_id}": ${tb.text}` });
@@ -240,7 +249,7 @@ export function verifyLetter(inp: VerifyLetterInput): VerifyLetterResult {
     for (const re of CLICHES) {
       if (re.test(para.text) && !re.test(inp.motivation)) flags.push({ level: "info", code: "cliche", message: `Paragraph ${i + 1}: cliché "${para.text.match(re)![0]}".` });
     }
-    return { text: para.text, source_ids: ids };
+    return { text: stripCitations(para.text), source_ids: ids };
   });
 
   const words = paragraphs.reduce((n, para) => n + para.text.split(/\s+/).filter(Boolean).length, 0);

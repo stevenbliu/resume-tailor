@@ -93,10 +93,12 @@ async function showJob(id) {
     <div class="row"><h3 class="grow" style="margin:0">${esc(job.title)} · ${esc(job.company)}</h3>
       ${job.url ? `<a href="${esc(job.url)}" target="_blank" rel="noopener">posting ↗</a>` : ""}
       <select id="mode" title="Retrieval mode"><option value="retrieve">search bank</option><option value="full">whole bank</option></select>
+      <select id="passes" title="Quick = one pass. Polished = draft, critique, revise (3 calls)."><option value="1">quick</option><option value="2">polished</option></select>
       <button class="btn primary" id="tailor">Tailor resume</button></div>
     <div style="margin:10px 0">${job.requirements.map((r) => `<span class="pill ${r.kind}" title="${esc(r.keywords.join(", "))}">${esc(r.id)} ${esc(r.text)}</span>`).join("")}</div>
     <label>Notes</label><textarea id="notes" style="min-height:50px">${esc(job.notes)}</textarea>
     <div id="resumes" style="margin-top:10px">${resumes.map(resumeRow).join("") || `<span class="muted">No resumes yet.</span>`}</div>
+    ${resumes.length > 1 ? `<button class="btn" id="compare" style="margin-top:6px" title="Blind side-by-side: pick the better one">Compare 2 selected</button>` : ""}
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
     <label for="motivation">Why this job, in your own words (optional). The cover letter uses only this for "why you"; leave blank for a neutral line.</label>
     <textarea id="motivation" style="min-height:60px" placeholder="e.g. I use their product daily; I want to work on payments at scale">${esc(job.motivation)}</textarea>
@@ -105,6 +107,19 @@ async function showJob(id) {
     <div id="letters" style="margin-top:8px">${letters.map(letterRow).join("")}</div>
   </div>`;
   $("#notes").addEventListener("change", (e) => api("PATCH", `/api/jobs/${id}`, { notes: e.target.value }));
+  $("#compare")?.addEventListener("click", () => {
+    const sel = [...document.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick);
+    if (sel.length !== 2) return toast("Tick exactly two resumes");
+    window.open(`/compare.html?job=${id}&kind=resume&a=${sel[0]}&b=${sel[1]}`, "_blank");
+  });
+  $("#resumes").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-score]");
+    if (s) busy(s, async () => {
+      const r = await api("POST", `/api/resumes/${s.dataset.score}/score`);
+      toast(`Judge ${r.scores.judge.overall}/10 · keywords ${Math.round(r.scores.coverage.score * 100)}%${neurons(r.usage)}`);
+      showJob(id);
+    });
+  });
   $("#motivation").addEventListener("change", (e) => api("PATCH", `/api/jobs/${id}`, { motivation: e.target.value }));
   $("#letter").addEventListener("click", (e) =>
     busy(e.target, async () => {
@@ -116,7 +131,7 @@ async function showJob(id) {
   );
   $("#tailor").addEventListener("click", (e) =>
     busy(e.target, async () => {
-      const out = await api("POST", `/api/jobs/${id}/tailor`, { config: { mode: $("#mode").value } });
+      const out = await api("POST", `/api/jobs/${id}/tailor`, { config: { mode: $("#mode").value, passes: +$("#passes").value } });
       toast(`${out.stats.bullets} bullets, ${out.stats.mustCovered}/${out.stats.mustTotal} must-haves${neurons(out.usage)}`);
       await api("PATCH", `/api/jobs/${id}`, { status: "tailored" }).catch(() => {});
       window.open(`/resume.html?id=${out.id}`, "_blank");
@@ -129,9 +144,14 @@ async function showJob(id) {
 function resumeRow(r) {
   const errs = r.flags.filter((f) => f.level !== "info").length;
   const s = r.usage?.stats;
-  return `<div class="row" style="padding:4px 0"><a href="/resume.html?id=${r.id}" target="_blank">${esc(r.created_at)}</a>
-    <span class="muted">${esc(r.model.split("/").pop())} · ${r.mode}${s ? ` · ${s.mustCovered}/${s.mustTotal} must-haves` : ""}</span>
-    <span class="pill">${errs} flag${errs === 1 ? "" : "s"}</span></div>`;
+  const cov = r.scores?.coverage;
+  const j = r.scores?.judge;
+  return `<div class="row" style="padding:4px 0"><input type="checkbox" data-pick="${r.id}" style="width:auto" title="Select to compare">
+    <a href="/resume.html?id=${r.id}" target="_blank">${esc(r.created_at)}</a>
+    <span class="muted">${r.usage?.passes === 2 ? "polished" : "quick"} · ${r.mode}${s ? ` · ${s.mustCovered}/${s.mustTotal} must-haves` : ""}</span>
+    <span class="pill">${errs} flag${errs === 1 ? "" : "s"}</span>
+    ${cov ? `<span class="pill" title="Posting keywords you have that the resume uses">🔑 ${Math.round(cov.score * 100)}%</span>` : ""}
+    ${j ? `<span class="pill" title="${esc(j.top_issues.join(" · "))}">⭐ ${j.overall}/10</span>` : `<button class="btn" data-score="${r.id}" title="Ask the judge model (~150 neurons)">Score</button>`}</div>`;
 }
 
 function letterRow(l) {

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Compare</title>
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    body { margin: 0; background: #eef0f3; font-family: system-ui, "Segoe UI", sans-serif; }
+    .bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; justify-content: center; align-items: center; padding: 10px; background: #fff; border-bottom: 1px solid #dde1e7; }
+    .bar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #2f6fde; background: #fff; color: #2f6fde; cursor: pointer; }
+    .bar button.main { background: #2f6fde; color: #fff; }
+    .bar button:disabled { opacity: .5; cursor: default; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+    .col h3 { text-align: center; margin: 4px 0 8px; font-size: 15px; }
+    .meta { text-align: center; color: #677285; font-size: 13px; min-height: 18px; }
+    .doc { background: #fff; padding: 22px 26px; font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.3; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    .doc h1 { font-size: 17pt; margin: 0; } .doc h2 { font-size: 10pt; text-transform: uppercase; border-bottom: 1px solid #bbb; margin: 10px 0 4px; }
+    .doc ul { margin: 2px 0; padding-left: 16px; } .doc .role-line { display: flex; justify-content: space-between; } .doc .dates, .doc .contact { color: #555; font-size: 9pt; }
+    .doc p { margin: 0 0 9pt; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span id="q">Which would you send?</span>
+    <button data-w="L">◀ Left</button><button data-w="tie">Same</button><button data-w="R">Right ▶</button>
+  </div>
+  <div class="cols">
+    <div class="col"><h3>Left</h3><div class="meta" id="mL"></div><div class="doc" id="L"></div></div>
+    <div class="col"><h3>Right</h3><div class="meta" id="mR"></div><div class="doc" id="R"></div></div>
+  </div>
+  <script type="module" src="/compare.js"></script>
+</body>
+</html>

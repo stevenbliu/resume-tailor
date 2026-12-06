@@ -1,5 +1,8 @@
 # TODO (queue: top = next)
 
+- Experience coach for weak bullets — done when I can answer questions and accept an improved bullet
+- Polish: measured one-page fit + trim, grouped skills, company info for letters — done when all three work in the UI
+- Outcome tracking: record sent versions on "applied", callback stats by version — done when stats card shows rates
 - Seed my real experience bank (paste old resumes into Import) — done when bank has every role
 - Tailor for 3 real postings and fix what's annoying — done when I'd send the output as-is
 - Re-run eval on a copy of the real bank (retrieve vs full) — done when D4 confirmed or changed

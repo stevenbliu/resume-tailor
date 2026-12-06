@@ -37,6 +37,13 @@ Non-goals: multi-user, auto-submitting applications, scraping LinkedIn/Indeed.
 | D17 | "Why this company / role" comes only from my own words (a per-job motivation note). With no note the letter stays neutral and invents no personal story | Motivation is the one thing the bank can't know; invented enthusiasm reads fake and is untrue | Proposed |
 | D18 | Letters never mention requirements I lack | Standard advice; also makes "gap term in letter" a clean fabrication check | Proposed |
 | D19 | Letter checks: each paragraph cites source ids; terms/numbers must be in cited sources, my note, or my profile/roles. Terms found only in the posting are info, not warnings (fine when describing the company, wrong if claimed as mine) | Posting text is untrusted and may carry injected claims | Proposed |
+| D20 | Quality work, in this order: scoring → critique-and-rewrite → experience coach → polish → outcome tracking | Chosen in chat; scoring first so every later change is measured | Decided (2026-12-06) |
+| D21 | No paid/frontier writing model for now; stay on free Workers AI models | Chosen in chat (option 2 declined) | Decided (2026-12-06) |
+| D22 | Quality scoring = keyword coverage (code) + rubric judge (`gpt-oss-120b`, a different model family than the writer) + my side-by-side picks to check the judge | Grounding metrics say "safe", not "good"; a judge from another family reduces self-preference; my picks keep the judge honest | Proposed |
+| D23 | Tailoring may rewrite properly (lead with result, use posting terms when the source describes the same thing), then a critique pass and a revise pass; the checker still runs last. Built as "polished" (passes=2); **default stays "quick"** (passes=1), polished is an option per tailor | Head-to-head on 8 postings: polished 3 wins / quick 2 / 3 ties, at ~3-4x the neurons and time (see Eval results). Not a clear enough win to be the default | Proposed (default = quick) |
+| D24 | Experience coach: asks me up to 3 questions per weak bullet; the improved bullet may use only the original + my answers and is checked like any rewrite; I accept before it's saved | Better input is the biggest quality lever and stays grounded because facts come from me | Proposed |
+| D25 | Company info: I paste text or give a URL the Worker fetches; stored on the job, treated as untrusted data, usable only for facts about the company, cited as "company" | Letters get specific without the model inventing company facts | Proposed |
+| D26 | Outcome tracking: when a job moves to "applied", record which resume/letter version was sent; stats group callback rate by prompt version, mode and passes | The only true quality signal, slow but real | Proposed |
 | D15 | Real personal data stays out of git (`eval/private/` gitignored); tests/evals use a fictional fixture person | Repo hygiene even though the repo is private | Proposed |
 
 ## Architecture
@@ -160,3 +167,21 @@ Full resume + letter for one job ≈ 41 + 20 ≈ 60 neurons → roughly 160 appl
 
 Create D1, apply migrations remote, `wrangler deploy`, put Cloudflare Access in front of the
 Worker's hostname (free, single user). Optional AI Gateway for caching/logs.
+
+**2026-12-06, quick vs polished (tailor v2 2026-12-06.1, judge 2026-12-06.1)**, Gemma, retrieve, same 8 postings.
+Judge = `gpt-oss-120b`. Head-to-head is run in both orders; only a preference that survives swapping counts.
+
+| Version | Grounding warns/resume | Rubric judge (1-10) | Judge impact (1-5) | Keyword coverage | Neurons/resume | Avg time |
+|---|---|---|---|---|---|---|
+| quick (1 call) | 0 | 5.0 | 3.5 | 1.00 | ~30 (+extraction) | ~18 s |
+| polished (draft, critique, revise) | 0-1 (after fix) | 4.9 | 3.75 | 1.00 | ~96-221 | ~41-134 s |
+
+Head-to-head: polished won backend-go, data-eng, ios; quick won fullstack, sre; 3 ties.
+
+Findings:
+- First run showed polished with 8.6 warnings/resume: the revise pass echoed "[source_id: b_l1]" into
+  bullet text. Fix: `stripCitations` on every bullet before checking, plus a prompt line. Now 0-1.
+- The absolute 1-10 judge score mostly measures candidate-job fit (iOS gets 2/10 whatever the wording),
+  so it can't tell two versions apart. The both-orders head-to-head is the useful comparison; my blind
+  picks (compare page) check the judge.
+- Polished is a modest, inconsistent gain for 3-4x the cost → default quick, polished on demand.

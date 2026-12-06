@@ -1,3 +1,4 @@
+import { qualityPanel } from "./resume.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const id = typeof location !== "undefined" ? new URLSearchParams(location.search).get("id") : null;
 
@@ -20,6 +21,7 @@ export function renderLetter({ letter, profile, job }, today = new Date()) {
         letter.usage?.neurons ? ` · ${Math.round(letter.usage.neurons)} neurons` : ""
       }</span></div>
       <button onclick="print()">Print / Save PDF</button></div>
+    ${qualityPanel(letter.scores)}
     ${warns.length ? `<h4>Check these</h4>${warns.map((f) => `<div class="${f.level}">• ${esc(f.message)}</div>`).join("")}` : `<h4 class="info">No grounding flags.</h4>`}
     ${infos.length ? `<details><summary class="info">${infos.length} notes</summary>${infos.map((f) => `<div class="info">• ${esc(f.message)}</div>`).join("")}</details>` : ""}
     <div class="info" style="margin-top:6px">Click the letter to edit before printing (edits are not saved).</div>`;

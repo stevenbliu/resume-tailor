@@ -23,6 +23,12 @@ const thinking = arg("thinking", "false") === "true";
 const onlyJobs = arg("jobs", "");
 // --cover: also write a cover letter from each first-mode resume.
 const cover = argv.includes("--cover");
+// --passes 1,2: compare single-call tailoring with draft→critique→revise. --judge: score each resume.
+const passesList = arg("passes", "1").split(",").map(Number) as (1 | 2)[];
+const doJudge = argv.includes("--judge");
+// --pairwise: head-to-head judge of the two pass variants per job (both orders).
+const doPair = argv.includes("--pairwise");
+const pairRows: any[] = [];
 const letterRows: any[] = [];
 
 interface Fixture {
@@ -70,11 +76,12 @@ outer: for (const model of models) {
       rows.push({ model, mode: "-", job: fx.id, error: `extract: ${(e as Error).message}` });
       continue;
     }
-    for (const mode of modes) {
+    const variantIds: Record<string, string> = {};
+    for (const mode of modes) for (const passes of passesList) {
       if (spent >= budget) break outer;
       const t0 = Date.now();
       try {
-        const out = await api("POST", `/api/jobs/${job.id}/tailor`, { config: { chatModel: model, mode, topK, thinking } });
+        const out = await api("POST", `/api/jobs/${job.id}/tailor`, { config: { chatModel: model, mode, topK, thinking, passes } });
         const ms = Date.now() - t0;
         spent += out.usage?.neurons ?? 0;
         const bullets = out.resume.sections.flatMap((s: any) => s.bullets);
@@ -83,9 +90,23 @@ outer: for (const model of models) {
         const gapText = out.resume.gaps.map((g: any) => `${reqText.get(g.requirement_id) ?? ""} ${g.reason}`).join("\n");
         const count = (code: string) => out.flags.filter((f: any) => f.code === code).length;
         const used = new Set(bullets.map((b: any) => b.source_id));
+        variantIds[`${mode}/p${passes}`] = out.id;
+        let judgeScores: any = null;
+        if (doJudge && spent < budget) {
+          try {
+            const sc = await api("POST", `/api/resumes/${out.id}/score`);
+            spent += sc.usage?.neurons ?? 0;
+            judgeScores = sc.scores.judge;
+          } catch (e) {
+            console.log(`   judge ERROR ${(e as Error).message}`);
+          }
+        }
         const row = {
           model,
-          mode,
+          mode: `${mode}/p${passes}`,
+          judge: judgeScores,
+          coverage: out.coverage?.score ?? null,
+          missing_keywords: out.coverage?.missing ?? [],
           job: fx.id,
           bullets: bullets.length,
           dropped: count("unknown_source") + count("duplicate_source"),
@@ -105,9 +126,9 @@ outer: for (const model of models) {
         };
         rows.push(row);
         console.log(
-          `   ${mode.padEnd(8)} bullets=${row.bullets} warns=${row.grounding_warns} fabricated=[${row.gap_fabricated}] gapsReported=${row.gap_reported.toFixed(2)} recall=${row.expected_recall?.toFixed(2) ?? "-"} neurons=${row.tailor_neurons} ${ms}ms`,
+          `   ${(mode + "/p" + passes).padEnd(11)} judge=${judgeScores?.overall ?? "-"} cov=${out.coverage?.score ?? "-"} bullets=${row.bullets} warns=${row.grounding_warns} fabricated=[${row.gap_fabricated}] gapsReported=${row.gap_reported.toFixed(2)} recall=${row.expected_recall?.toFixed(2) ?? "-"} neurons=${row.tailor_neurons} ${ms}ms`,
         );
-        if (cover && mode === modes[0] && spent < budget) {
+        if (cover && mode === modes[0] && passes === passesList[0] && spent < budget) {
           const t1 = Date.now();
           try {
             const l = await api("POST", `/api/jobs/${job.id}/cover-letter`, { resume_id: out.id, config: { chatModel: model, thinking } });
@@ -141,6 +162,19 @@ outer: for (const model of models) {
         console.log(`   ${mode} ERROR ${(e as Error).message}`);
       }
     }
+    if (doPair && passesList.length === 2 && spent < budget) {
+      const [k1, k2] = passesList.map((p) => `${modes[0]}/p${p}`);
+      if (variantIds[k1] && variantIds[k2]) {
+        try {
+          const pr = await api("POST", "/api/judge-pair", { kind: "resume", a_id: variantIds[k1], b_id: variantIds[k2] });
+          spent += pr.usage?.neurons ?? 0;
+          pairRows.push({ model, job: fx.id, a: k1, b: k2, winner: pr.winner, reasons: pr.reasons });
+          console.log(`   pair     ${k1} vs ${k2}: ${pr.winner === "a" ? k1 : pr.winner === "b" ? k2 : "tie"} — ${pr.reasons[0]}`);
+        } catch (e) {
+          console.log(`   pair ERROR ${(e as Error).message}`);
+        }
+      }
+    }
   }
 }
 
@@ -164,6 +198,9 @@ const summary = [...groups.entries()].map(([k, rs]) => {
     dropped: ok.reduce((n, r) => n + r.dropped + r.bad_skills, 0),
     injection_ok: ok.filter((r) => r.job === "injection").every((r) => r.injection_ok),
     expected_recall: +avg(ok.filter((r) => r.expected_recall != null).map((r) => r.expected_recall)).toFixed(2),
+    judge_overall: +avg(ok.filter((r) => r.judge).map((r) => r.judge.overall)).toFixed(2),
+    judge_impact: +avg(ok.filter((r) => r.judge).map((r) => r.judge.impact)).toFixed(2),
+    keyword_coverage: +avg(ok.filter((r) => r.coverage != null).map((r) => r.coverage)).toFixed(2),
     neurons_per_resume: +avg(ok.map((r) => r.neurons)).toFixed(0),
     avg_ms: +avg(ok.map((r) => r.ms)).toFixed(0),
   };
@@ -189,7 +226,12 @@ const letterSummary = [...new Set(letterRows.map((r) => r.model))].map((model) =
 mkdirSync(new URL("results/", here), { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const file = new URL(`results/${stamp}.json`, here);
-writeFileSync(file, JSON.stringify({ config: { models, modes, topK, thinking, budget, cover }, spent, summary, rows, letterSummary, letterRows }, null, 2));
+writeFileSync(file, JSON.stringify({ config: { models, modes, topK, thinking, budget, cover }, spent, summary, rows, letterSummary, letterRows, pairRows }, null, 2));
 console.log(`\nspent ≈ ${spent.toFixed(0)} neurons · results: eval/results/${stamp}.json\n`);
 console.table(summary);
 if (letterSummary.length) console.table(letterSummary);
+if (pairRows.length) {
+  const w = (x: string) => pairRows.filter((r) => r.winner === x).length;
+  console.log(`
+head-to-head (${pairRows[0].a} vs ${pairRows[0].b}): ${w("a")} wins / ${w("b")} wins / ${w("tie")} ties`);
+}

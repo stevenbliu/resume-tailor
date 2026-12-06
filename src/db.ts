@@ -173,6 +173,8 @@ export interface LetterRow {
   model: string;
   prompt_version: string;
   usage: unknown;
+  scores?: unknown;
+  edited?: string | null;
   created_at?: string;
 }
 
@@ -185,15 +187,15 @@ export async function insertLetter(db: D1Database, r: LetterRow): Promise<void> 
 
 export async function getLetter(db: D1Database, id: string): Promise<LetterRow | null> {
   const r = await db.prepare("SELECT * FROM cover_letters WHERE id = ?").bind(id).first<any>();
-  return r ? { ...r, content: j(r.content, {}), flags: j(r.flags, []), usage: j(r.usage, {}) } : null;
+  return r ? { ...r, content: j(r.content, {}), flags: j(r.flags, []), usage: j(r.usage, {}), scores: j(r.scores, {}) } : null;
 }
 
 export async function listLetters(db: D1Database, jobId: string): Promise<Omit<LetterRow, "content">[]> {
   const { results } = await db
-    .prepare("SELECT id, job_id, resume_id, flags, model, prompt_version, usage, created_at FROM cover_letters WHERE job_id = ? ORDER BY created_at DESC")
+    .prepare("SELECT id, job_id, resume_id, flags, model, prompt_version, usage, scores, created_at FROM cover_letters WHERE job_id = ? ORDER BY created_at DESC")
     .bind(jobId)
     .all<any>();
-  return results.map((r) => ({ ...r, flags: j(r.flags, []), usage: j(r.usage, {}) }));
+  return results.map((r) => ({ ...r, flags: j(r.flags, []), usage: j(r.usage, {}), scores: j(r.scores, {}) }));
 }
 
 export interface ResumeRow {
@@ -205,25 +207,72 @@ export interface ResumeRow {
   prompt_version: string;
   mode: string;
   usage: unknown;
+  scores?: unknown;
+  edited?: string | null;
   created_at?: string;
 }
 
 export async function insertResume(db: D1Database, r: ResumeRow): Promise<void> {
   await db
-    .prepare("INSERT INTO resumes (id, job_id, content, flags, model, prompt_version, mode, usage) VALUES (?,?,?,?,?,?,?,?)")
-    .bind(r.id, r.job_id, JSON.stringify(r.content), JSON.stringify(r.flags), r.model, r.prompt_version, r.mode, JSON.stringify(r.usage))
+    .prepare("INSERT INTO resumes (id, job_id, content, flags, model, prompt_version, mode, usage, scores) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(r.id, r.job_id, JSON.stringify(r.content), JSON.stringify(r.flags), r.model, r.prompt_version, r.mode, JSON.stringify(r.usage), JSON.stringify(r.scores ?? {}))
     .run();
 }
 
 export async function getResume(db: D1Database, id: string): Promise<ResumeRow | null> {
   const r = await db.prepare("SELECT * FROM resumes WHERE id = ?").bind(id).first<any>();
-  return r ? { ...r, content: j(r.content, {}), flags: j(r.flags, []), usage: j(r.usage, {}) } : null;
+  return r ? { ...r, content: j(r.content, {}), flags: j(r.flags, []), usage: j(r.usage, {}), scores: j(r.scores, {}) } : null;
 }
 
 export async function listResumes(db: D1Database, jobId: string): Promise<Omit<ResumeRow, "content">[]> {
   const { results } = await db
-    .prepare("SELECT id, job_id, flags, model, prompt_version, mode, usage, created_at FROM resumes WHERE job_id = ? ORDER BY created_at DESC")
+    .prepare("SELECT id, job_id, flags, model, prompt_version, mode, usage, scores, created_at FROM resumes WHERE job_id = ? ORDER BY created_at DESC")
     .bind(jobId)
     .all<any>();
-  return results.map((r) => ({ ...r, flags: j(r.flags, []), usage: j(r.usage, {}) }));
+  return results.map((r) => ({ ...r, flags: j(r.flags, []), usage: j(r.usage, {}), scores: j(r.scores, {}) }));
+}
+
+// ---------- quality scores & preferences (DESIGN.md D22) ----------
+
+export async function mergeScores(db: D1Database, table: "resumes" | "cover_letters", id: string, add: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const r = await db.prepare(`SELECT scores FROM ${table} WHERE id = ?`).bind(id).first<{ scores: string }>();
+  const scores = { ...j<Record<string, unknown>>(r?.scores, {}), ...add };
+  await db.prepare(`UPDATE ${table} SET scores = ? WHERE id = ?`).bind(JSON.stringify(scores), id).run();
+  return scores;
+}
+
+export async function saveEdited(db: D1Database, table: "resumes" | "cover_letters", id: string, html: string | null): Promise<void> {
+  await db.prepare(`UPDATE ${table} SET edited = ? WHERE id = ?`).bind(html, id).run();
+}
+
+export interface Preference {
+  id: string;
+  job_id: string;
+  kind: "resume" | "letter";
+  a_id: string;
+  b_id: string;
+  winner: "a" | "b" | "tie";
+}
+
+export async function insertPreference(db: D1Database, p: Preference): Promise<void> {
+  await db.prepare("INSERT INTO preferences (id, job_id, kind, a_id, b_id, winner) VALUES (?,?,?,?,?,?)").bind(p.id, p.job_id, p.kind, p.a_id, p.b_id, p.winner).run();
+}
+
+/** Each pick with both documents' judge "overall" scores, for judge-vs-me agreement. */
+export async function preferencesWithScores(db: D1Database): Promise<(Preference & { a_score: number | null; b_score: number | null; a_meta: string; b_meta: string })[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.*, COALESCE(ra.scores, la.scores) AS a_scores, COALESCE(rb.scores, lb.scores) AS b_scores,
+        COALESCE(ra.prompt_version || ' ' || ra.mode, la.prompt_version) AS a_meta, COALESCE(rb.prompt_version || ' ' || rb.mode, lb.prompt_version) AS b_meta
+       FROM preferences p
+       LEFT JOIN resumes ra ON ra.id = p.a_id LEFT JOIN resumes rb ON rb.id = p.b_id
+       LEFT JOIN cover_letters la ON la.id = p.a_id LEFT JOIN cover_letters lb ON lb.id = p.b_id
+       ORDER BY p.created_at`,
+    )
+    .all<any>();
+  const overall = (s: string) => {
+    const v = j<any>(s, {})?.judge?.overall;
+    return typeof v === "number" ? v : null;
+  };
+  return results.map((r) => ({ ...r, a_score: overall(r.a_scores), b_score: overall(r.b_scores) }));
 }

@@ -3,7 +3,8 @@ import { AiError, workersAi, type AiClient } from "./ai.ts";
 import { CHAT_MODELS, DEFAULT_CONFIG, resolveConfig, type RunConfig } from "./config.ts";
 import * as db from "./db.ts";
 import { bulletEmbedText, extractRequirements, splitImport, tailor, writeCoverLetter } from "./pipeline.ts";
-import type { Bullet, Role, RoleKind } from "./types.ts";
+import type { Bullet, CoverLetter, Role, RoleKind, TailoredResume } from "./types.ts";
+import { bankText, judge, judgePairBothWays, JUDGE_PROMPT_VERSION, keywordCoverage, letterText, resumeText, summarisePreferences } from "./quality.ts";
 
 type Env = { DB: D1Database; AI: Ai; ASSETS: Fetcher };
 
@@ -205,10 +206,58 @@ app.post("/api/jobs/:id/tailor", async (c) => {
     model: out.model,
     prompt_version: out.prompt_version,
     mode: out.mode,
-    usage: { ...out.usage, stats: out.stats, candidates: out.candidates.length },
+    usage: { ...out.usage, stats: out.stats, candidates: out.candidates.length, passes: out.passes, critique: out.critique },
+    scores: { coverage: out.coverage },
   });
   return c.json({ id, ...out });
 });
+
+/** Rubric judge (+ keyword coverage) for a saved resume or letter (DESIGN.md D22). */
+app.post("/api/:kind{resumes|cover-letters}/:id/score", async (c) => {
+  const kind = c.req.param("kind") === "resumes" ? "resume" : "letter";
+  const b = await c.req.json<any>().catch(() => ({}));
+  const cfg = resolveConfig(b?.config);
+  const row = kind === "resume" ? await db.getResume(c.env.DB, c.req.param("id")) : await db.getLetter(c.env.DB, c.req.param("id"));
+  if (!row) return c.json({ error: "not found" }, 404);
+  const job = await db.getJob(c.env.DB, row.job_id);
+  if (!job) return c.json({ error: "job not found" }, 404);
+  const [profile, roles, bullets] = await Promise.all([db.getProfile(c.env.DB), db.listRoles(c.env.DB), db.listBullets(c.env.DB, false)]);
+  const text = kind === "resume" ? resumeText(row.content as TailoredResume, roles, profile) : letterText(row.content as CoverLetter);
+  const coverage = keywordCoverage(job.requirements, bankText(profile, roles, bullets), text);
+  const { scores, usage } = await judge(c.get("ai"), cfg.judgeModel, kind, job, text);
+  const saved = await db.mergeScores(c.env.DB, kind === "resume" ? "resumes" : "cover_letters", row.id, {
+    coverage,
+    judge: scores,
+    judge_model: cfg.judgeModel,
+    judge_version: JUDGE_PROMPT_VERSION,
+  });
+  return c.json({ scores: saved, usage });
+});
+
+/** Head-to-head judge of two versions for the same job, both orders (x = a_id, y = b_id). */
+app.post("/api/judge-pair", async (c) => {
+  const b = await c.req.json<any>();
+  const kind = b.kind === "letter" ? "letter" : "resume";
+  const cfg = resolveConfig(b.config);
+  const get = (id: string) => (kind === "resume" ? db.getResume(c.env.DB, id) : db.getLetter(c.env.DB, id));
+  const [x, y] = await Promise.all([get(str(b.a_id, 50)), get(str(b.b_id, 50))]);
+  if (!x || !y || x.job_id !== y.job_id) return c.json({ error: "need two versions of the same job" }, 400);
+  const [job, profile, roles] = await Promise.all([db.getJob(c.env.DB, x.job_id), db.getProfile(c.env.DB), db.listRoles(c.env.DB)]);
+  if (!job) return c.json({ error: "job not found" }, 404);
+  const text = (row: { content: unknown }) => (kind === "resume" ? resumeText(row.content as TailoredResume, roles, profile) : letterText(row.content as CoverLetter));
+  const r = await judgePairBothWays(c.get("ai"), cfg.judgeModel, kind, job, text(x), text(y));
+  return c.json({ winner: r.result === "x" ? "a" : r.result === "y" ? "b" : "tie", reasons: r.reasons, usage: r.usage });
+});
+
+app.post("/api/preferences", async (c) => {
+  const b = await c.req.json<any>();
+  if (!["a", "b", "tie"].includes(b.winner) || typeof b.a_id !== "string" || typeof b.b_id !== "string") return c.json({ error: "bad pick" }, 400);
+  await db.insertPreference(c.env.DB, { id: db.newId("p"), job_id: str(b.job_id, 50), kind: b.kind === "letter" ? "letter" : "resume", a_id: b.a_id, b_id: b.b_id, winner: b.winner });
+  return c.json({ ok: true });
+});
+
+/** How often the judge agrees with my picks, and how each version fares (DESIGN.md D22). */
+app.get("/api/preferences/summary", async (c) => c.json(summarisePreferences(await db.preferencesWithScores(c.env.DB))));
 
 /** Cover letter from the job's latest (or chosen) resume; its source bullets are the only facts. */
 app.post("/api/jobs/:id/cover-letter", async (c) => {

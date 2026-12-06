@@ -9,6 +9,23 @@ const fmt = (d) => {
 };
 const dateKey = (d) => (/present|current/i.test(d || "") ? "9999" : d || "0000");
 
+/** Keyword coverage + judge scores block, shared by the resume and letter pages. */
+export function qualityPanel(scores) {
+  if (!scores) return "";
+  const c = scores.coverage;
+  const j = scores.judge;
+  const out = [];
+  if (c) {
+    out.push(`<h4>Keywords 🔑 ${Math.round(c.score * 100)}% <span class="info">(${c.used.length}/${c.available.length} of the posting's terms you have)</span></h4>`);
+    if (c.missing.length) out.push(`<div class="warn">• You have these but the page doesn't say them: ${c.missing.map(esc).join(", ")}</div>`);
+  }
+  if (j) {
+    out.push(`<h4>Judge ⭐ ${j.overall}/10 <span class="info">relevance ${j.relevance} · impact ${j.impact} · specificity ${j.specificity} · clarity ${j.clarity} · keywords ${j.keyword_fit} (of 5)</span></h4>`);
+    out.push(...j.top_issues.map((t) => `<div class="info">• ${esc(t)}</div>`));
+  }
+  return out.join("");
+}
+
 export function renderResume({ resume, profile, roles, job }) {
   const content = resume.content;
   const bulletsByRole = new Map(content.sections.map((s) => [s.role_id, s.bullets]));
@@ -41,6 +58,7 @@ export function renderResume({ resume, profile, roles, job }) {
         s ? ` · ${s.mustCovered}/${s.mustTotal} must-haves · ${s.bullets} bullets` : ""
       }${resume.usage?.neurons ? ` · ${Math.round(resume.usage.neurons)} neurons` : ""}</span></div>
       <button onclick="print()">Print / Save PDF</button></div>
+    ${qualityPanel(resume.scores)}
     ${content.gaps.length ? `<h4>Gaps (not on the resume)</h4>${content.gaps.map((g) => `<div class="info">• ${esc(reqText.get(g.requirement_id) || g.requirement_id)}: ${esc(g.reason)}</div>`).join("")}` : ""}
     ${flags.length ? `<h4>Check these</h4>${flags.map((f) => `<div class="${f.level}">• ${esc(f.message)}</div>`).join("")}` : `<h4 class="info">No grounding flags.</h4>`}
     ${infos.length ? `<details><summary class="info">${infos.length} notes</summary>${infos.map((f) => `<div class="info">• ${esc(f.message)}</div>`).join("")}</details>` : ""}

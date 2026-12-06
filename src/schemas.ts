@@ -53,6 +53,12 @@ export const LetterSchema = z.object({
     .max(6),
 });
 
+export const CritiqueSchema = z.object({
+  issues: z
+    .array(z.object({ source_id: z.string().default(""), problem: z.string(), fix: z.string() }))
+    .max(8),
+});
+
 export const TailorSchema = z.object({
   summary: z.string(),
   sections: z.array(

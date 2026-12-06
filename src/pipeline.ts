@@ -1,12 +1,13 @@
 // The workflow (DESIGN.md D5): code orchestrates fixed steps; the model only sees what we pass.
 import type { AiClient } from "./ai.ts";
 import type { RunConfig } from "./config.ts";
-import { EXTRACT_SYSTEM, extractUser, LETTER_PROMPT_VERSION, LETTER_SYSTEM, letterUser, SPLIT_SYSTEM, splitUser, TAILOR_SYSTEM, tailorUser, PROMPT_VERSION } from "./prompts.ts";
+import { CRITIQUE_SYSTEM, EXTRACT_SYSTEM, extractUser, keywordsYouHave, LETTER_PROMPT_VERSION, REVISE_SYSTEM, TAILOR_SYSTEM_V2, TAILOR_V2_VERSION, LETTER_SYSTEM, letterUser, SPLIT_SYSTEM, splitUser, TAILOR_SYSTEM, tailorUser, PROMPT_VERSION } from "./prompts.ts";
 import { requirementQuery, retrieve } from "./retrieve.ts";
-import { ExtractSchema, LetterSchema, SplitSchema, TailorSchema, type ExtractResult, type SplitResult } from "./schemas.ts";
+import { CritiqueSchema, ExtractSchema, LetterSchema, SplitSchema, TailorSchema, type ExtractResult, type SplitResult } from "./schemas.ts";
 import type { Bullet, CoverLetter, Flag, Profile, Requirement, Role, TailoredResume, Usage } from "./types.ts";
 import { addUsage, emptyUsage } from "./types.ts";
 import { verify, verifyLetter } from "./verify.ts";
+import { bankText, keywordCoverage, resumeText, type KeywordCoverage } from "./quality.ts";
 
 export async function splitImport(ai: AiClient, text: string, cfg: RunConfig): Promise<{ data: SplitResult; usage: Usage }> {
   const r = await ai.chat({ model: cfg.chatModel, system: SPLIT_SYSTEM, user: splitUser(text), schema: SplitSchema, temperature: 0, maxTokens: 8192, thinking: cfg.thinking });
@@ -48,7 +49,10 @@ export interface TailorOutput {
   candidates: string[];
   model: string;
   mode: RunConfig["mode"];
+  passes: RunConfig["passes"];
   prompt_version: string;
+  coverage: KeywordCoverage;
+  critique: { source_id: string; problem: string; fix: string }[];
 }
 
 export interface LetterInput {
@@ -121,25 +125,72 @@ export async function tailor(ai: AiClient, inp: TailorInput, cfg: RunConfig): Pr
     candidates = inp.bullets.filter((b) => keep.has(b.id));
   }
 
-  const r = await ai.chat({
-    model: cfg.chatModel,
-    system: TAILOR_SYSTEM,
-    user: tailorUser({ requirements: inp.requirements, roles: inp.roles, bullets: candidates, profile: inp.profile, company: inp.company, title: inp.title }),
-    schema: TailorSchema,
-    temperature: 0.3,
-    maxTokens: 4096,
-    thinking: cfg.thinking,
-  });
-  usage = addUsage(usage, r.usage);
+  const bankAll = bankText(inp.profile, inp.roles, inp.bullets);
+  const candMap = new Map(candidates.map((b) => [b.id, b]));
+  const check = (draft: TailoredResume) =>
+    // Verify against the candidates the model actually saw, so citing an unseen bullet is caught.
+    verify({ resume: draft, bullets: candMap, roles: roleMap, profile: inp.profile, requirements: inp.requirements });
+  const baseUser = tailorUser({ requirements: inp.requirements, roles: inp.roles, bullets: candidates, profile: inp.profile, company: inp.company, title: inp.title });
 
-  // Verify against the candidates the model actually saw, so citing an unseen bullet is caught.
-  const v = verify({
-    resume: r.data,
-    bullets: new Map(candidates.map((b) => [b.id, b])),
-    roles: roleMap,
-    profile: inp.profile,
-    requirements: inp.requirements,
-  });
+  let v: ReturnType<typeof verify>;
+  let critique: { source_id: string; problem: string; fix: string }[] = [];
+  if (cfg.passes === 1) {
+    const r = await ai.chat({ model: cfg.chatModel, system: TAILOR_SYSTEM, user: baseUser, schema: TailorSchema, temperature: 0.3, maxTokens: 4096, thinking: cfg.thinking });
+    usage = addUsage(usage, r.usage);
+    v = check(r.data);
+  } else {
+    // Draft → critique → revise (DESIGN.md D23). The checker runs on the draft (its flags feed the
+    // critique) and again on the final version, which is what ships.
+    const have = keywordCoverage(inp.requirements, bankAll, "").available;
+    const user = `${baseUser}
+
+${keywordsYouHave(have)}`;
+    const draft = await ai.chat({ model: cfg.chatModel, system: TAILOR_SYSTEM_V2, user, schema: TailorSchema, temperature: 0.4, maxTokens: 4096, thinking: cfg.thinking });
+    usage = addUsage(usage, draft.usage);
+    const dv = check(draft.data);
+    const flagText = dv.flags.filter((f) => f.level !== "info" || f.code === "silent_gap" || f.code === "weak_cover").map((f) => `- ${f.code}${f.source_id ? ` (${f.source_id})` : ""}: ${f.message}`).join("\n");
+    const draftJson = JSON.stringify(draft.data, null, 1);
+    const c = await ai.chat({
+      model: cfg.chatModel,
+      system: CRITIQUE_SYSTEM,
+      user: `${user}
+
+<draft>
+${draftJson}
+</draft>
+
+<checker_flags>
+${flagText || "(none)"}
+</checker_flags>`,
+      schema: CritiqueSchema,
+      temperature: 0.2,
+      maxTokens: 2048,
+      thinking: cfg.thinking,
+    });
+    usage = addUsage(usage, c.usage);
+    critique = c.data.issues;
+    const rev = await ai.chat({
+      model: cfg.chatModel,
+      system: REVISE_SYSTEM,
+      user: `${user}
+
+<draft>
+${draftJson}
+</draft>
+
+<critique>
+${critique.map((i) => `- ${i.source_id || "general"}: ${i.problem} → ${i.fix}`).join("\n") || "(no issues)"}
+</critique>`,
+      schema: TailorSchema,
+      temperature: 0.3,
+      maxTokens: 4096,
+      thinking: cfg.thinking,
+    });
+    usage = addUsage(usage, rev.usage);
+    v = check(rev.data);
+  }
+
+  const coverage = keywordCoverage(inp.requirements, bankAll, resumeText(v.clean, inp.roles, inp.profile));
   return {
     resume: v.clean,
     flags: v.flags,
@@ -148,6 +199,9 @@ export async function tailor(ai: AiClient, inp: TailorInput, cfg: RunConfig): Pr
     candidates: candidates.map((b) => b.id),
     model: cfg.chatModel,
     mode: cfg.mode,
-    prompt_version: PROMPT_VERSION,
+    passes: cfg.passes,
+    prompt_version: cfg.passes === 1 ? PROMPT_VERSION : TAILOR_V2_VERSION,
+    coverage,
+    critique,
   };
 }
