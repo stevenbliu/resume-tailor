@@ -4,6 +4,7 @@ import { CHAT_MODELS, DEFAULT_CONFIG, resolveConfig, type RunConfig } from "./co
 import * as db from "./db.ts";
 import { bulletEmbedText, extractRequirements, splitImport, tailor, writeCoverLetter } from "./pipeline.ts";
 import type { Bullet, CoverLetter, Role, RoleKind, TailoredResume } from "./types.ts";
+import { coachQuestions, coachRewrite, weakness, type Answer } from "./coach.ts";
 import { bankText, judge, judgePairBothWays, JUDGE_PROMPT_VERSION, keywordCoverage, letterText, resumeText, summarisePreferences } from "./quality.ts";
 
 type Env = { DB: D1Database; AI: Ai; ASSETS: Fetcher };
@@ -56,7 +57,9 @@ app.get("/api/config", (c) => c.json({ defaults: DEFAULT_CONFIG, chatModels: CHA
 
 app.get("/api/state", async (c) => {
   const [profile, roles, bullets] = await Promise.all([db.getProfile(c.env.DB), db.listRoles(c.env.DB), db.listBullets(c.env.DB, false)]);
-  return c.json({ profile, roles, bullets });
+  const weak: Record<string, ReturnType<typeof weakness>> = {};
+  for (const b of bullets) weak[b.id] = weakness(b);
+  return c.json({ profile, roles, bullets, weak });
 });
 
 app.put("/api/profile", async (c) => {
@@ -91,6 +94,32 @@ app.put("/api/bullets/:id", async (c) => {
   if (!bullet.role_id || !bullet.text) return c.json({ error: "role_id and text required" }, 400);
   const usage = await embedAndSave(c, DEFAULT_CONFIG, [bullet]);
   return c.json({ bullet, usage });
+});
+
+// Experience coach (D24): questions → my answers → grounded rewrite. Nothing is saved until I accept
+// (the UI then PUTs the bullet like any edit).
+async function bulletAndRole(c: { env: Env }, id: string) {
+  const [bullets, roles] = await Promise.all([db.listBullets(c.env.DB, false), db.listRoles(c.env.DB)]);
+  const bullet = bullets.find((b) => b.id === id);
+  return { bullet, role: bullet ? roles.find((r) => r.id === bullet.role_id) : undefined };
+}
+
+app.post("/api/bullets/:id/coach/questions", async (c) => {
+  const { bullet, role } = await bulletAndRole(c, c.req.param("id"));
+  if (!bullet) return c.json({ error: "bullet not found (save it first)" }, 404);
+  const out = await coachQuestions(c.get("ai"), DEFAULT_CONFIG, bullet, role);
+  return c.json({ ...out, weakness: weakness(bullet) });
+});
+
+app.post("/api/bullets/:id/coach/rewrite", async (c) => {
+  const { bullet, role } = await bulletAndRole(c, c.req.param("id"));
+  if (!bullet) return c.json({ error: "bullet not found" }, 404);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const answers: Answer[] = (Array.isArray(body.answers) ? body.answers : [])
+    .slice(0, 5)
+    .map((a: any) => ({ question: str(a?.question, 300), answer: str(a?.answer, 600) }));
+  const out = await coachRewrite(c.get("ai"), DEFAULT_CONFIG, bullet, role, answers);
+  return c.json({ ...out, before: bullet.text, weakness_after: weakness({ ...bullet, text: out.text, skills: out.skills }) });
 });
 
 app.delete("/api/bullets/:id", async (c) => {

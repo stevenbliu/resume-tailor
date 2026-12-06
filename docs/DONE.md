@@ -5,3 +5,4 @@
 - 2026-12-05: Design doc, queue, and MVP (experience bank, import, job extraction, retrieval, tailoring, verification, print view, tracker list, eval harness) on Workers + D1 + Workers AI.
 - 2026-12-06: Quality scoring (keyword coverage, gpt-oss judge, both-orders head-to-head, blind compare page)
 - 2026-12-06: Polished mode (draft, critique, revise); measured 3/2/3 vs quick at 3-4x cost, so quick stays default
+- 2026-12-06: Experience coach (🪄 on weak bullets: questions, grounded rewrite, accept); headless e2e check

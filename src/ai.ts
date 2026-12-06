@@ -149,6 +149,11 @@ export async function chatJson<T>(run: RunFn, req: ChatRequest<T>): Promise<Chat
     });
     usage = addUsage(usage, usageOf(res));
     const content = extractContent(res);
+    const maxT = req.maxTokens ?? 4096;
+    if ((usageOf(res).completion_tokens ?? 0) >= maxT) {
+      const t = typeof content === "string" ? content : JSON.stringify(content);
+      console.warn(`[ai] ${req.model} hit max_tokens=${maxT}; output head=${JSON.stringify(t.slice(0, 200))} tail=${JSON.stringify(t.slice(-120))}`);
+    }
     try {
       const parsed = parseJsonLoose(content);
       const v = req.schema.safeParse(parsed);

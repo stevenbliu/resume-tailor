@@ -200,12 +200,79 @@ function roleCard(r, bullets) {
     <button class="btn" data-addbullet style="margin-top:6px">+ Bullet</button>
   </div>`;
 }
-const bulletRow = (b) => `<li data-bullet="${b.id}"><textarea data-b="text">${esc(b.text)}</textarea>
-  <input class="skills" data-b="skills" placeholder="skills" value="${esc(b.skills.join(", "))}"><button class="icon" data-delbullet title="Delete">✕</button></li>`;
+const WEAK_AT = 3;
+const bulletRow = (b) => {
+  const w = bank.weak?.[b.id];
+  const weak = w && w.score >= WEAK_AT;
+  const tip = w ? (w.reasons.length ? `Coach: ${w.reasons.join(", ")}` : "Coach this bullet") : "Coach (save first)";
+  return `<li data-bullet="${b.id}"><textarea data-b="text">${esc(b.text)}</textarea>
+  <input class="skills" data-b="skills" placeholder="skills" value="${esc(b.skills.join(", "))}">
+  <button class="icon coach-btn${weak ? " weak" : ""}" data-coach title="${esc(tip)}">🪄</button><button class="icon" data-delbullet title="Delete">✕</button></li>`;
+};
+
+// ---------- experience coach (D24) ----------
+async function openCoach(li) {
+  const id = li.dataset.bullet;
+  li.nextElementSibling?.classList.contains("coach-panel") && li.nextElementSibling.remove();
+  li.insertAdjacentHTML("afterend", `<li class="coach-panel" data-coachfor="${id}"><span class="muted">Thinking of questions…</span></li>`);
+  const panel = li.nextElementSibling;
+  try {
+    const q = await api("POST", `/api/bullets/${id}/coach/questions`);
+    if (!q.questions.length) {
+      panel.innerHTML = `<span class="muted">Looks strong already.</span> <button class="icon" data-coachclose>✕</button>`;
+      return;
+    }
+    panel.innerHTML = `<div class="coach-qs">${q.questions
+      .map((x, i) => `<label title="${esc(x.why)}">${esc(x.question)}</label><input data-q="${i}" data-question="${esc(x.question)}" placeholder="skip if unsure">`)
+      .join("")}</div>
+      <div class="row" style="margin-top:6px"><button class="btn primary" data-coachrewrite>Rewrite</button><button class="btn" data-coachclose>Cancel</button>
+      <span class="muted">Only your answers can add facts.</span></div>`;
+    panel.querySelector("input")?.focus();
+  } catch (err) {
+    panel.innerHTML = `<span class="flag error">${esc(err.message)}</span> <button class="icon" data-coachclose>✕</button>`;
+  }
+}
+
+async function coachRewrite(panel, btn) {
+  const id = panel.dataset.coachfor;
+  const answers = [...panel.querySelectorAll("[data-q]")].map((i) => ({ question: i.dataset.question, answer: i.value }));
+  await busy(btn, async () => {
+    const r = await api("POST", `/api/bullets/${id}/coach/rewrite`, { answers });
+    panel.dataset.text = r.text;
+    panel.dataset.skills = r.skills.join(", ");
+    const flags = r.flags.filter((f) => f.level !== "info");
+    panel.querySelector(".coach-result")?.remove();
+    panel.insertAdjacentHTML("beforeend", `<div class="coach-result">
+      <div class="before">${esc(r.before)}</div><div class="after">${esc(r.text)}</div>
+      ${flags.length ? `<div class="flags">${flags.map((f) => `<div class="flag warn">⚠ ${esc(f.message)}</div>`).join("")}</div>` : ""}
+      <div class="row" style="margin-top:6px"><button class="btn primary" data-coachaccept>${flags.length ? "Accept anyway" : "Accept"}</button>
+      <span class="muted">weakness ${bank.weak?.[id]?.score ?? "?"} → ${r.weakness_after.score}</span></div></div>`);
+  });
+}
+
+async function coachAccept(panel) {
+  const li = panel.previousElementSibling;
+  const card = li.closest("[data-role]");
+  $('[data-b="text"]', li).value = panel.dataset.text;
+  if (panel.dataset.skills) $('[data-b="skills"]', li).value = panel.dataset.skills;
+  await api("PUT", `/api/bullets/${li.dataset.bullet}`, { role_id: card.dataset.role, text: panel.dataset.text, skills: csv($('[data-b="skills"]', li).value) });
+  panel.remove();
+  toast("Bullet improved");
+  const state = await api("GET", "/api/state");
+  bank.weak = state.weak;
+  const btn = $("[data-coach]", li);
+  btn.classList.toggle("weak", (bank.weak[li.dataset.bullet]?.score ?? 0) >= WEAK_AT);
+  updateBankCount();
+}
+
+function updateBankCount() {
+  const weak = bank.bullets.filter((b) => (bank.weak?.[b.id]?.score ?? 0) >= WEAK_AT).length;
+  $("#bank-count").textContent = `${bank.roles.length} roles · ${bank.bullets.length} bullets${weak ? ` · 🪄 ${weak} to coach` : ""}`;
+}
 
 function renderRoles() {
   $("#roles").innerHTML = bank.roles.map((r) => roleCard(r, bank.bullets.filter((b) => b.role_id === r.id))).join("");
-  $("#bank-count").textContent = `${bank.roles.length} roles · ${bank.bullets.length} bullets`;
+  updateBankCount();
 }
 
 const newId = (p) => `${p}_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
@@ -218,6 +285,7 @@ $("#add-role").addEventListener("click", async () => {
 
 $("#roles").addEventListener("change", async (e) => {
   const card = e.target.closest("[data-role]");
+  if (e.target.closest(".coach-panel")) return;
   const li = e.target.closest("[data-bullet]");
   if (li) {
     const text = $('[data-b="text"]', li).value.trim();
@@ -236,6 +304,11 @@ $("#roles").addEventListener("change", async (e) => {
 
 $("#roles").addEventListener("click", async (e) => {
   const card = e.target.closest("[data-role]");
+  const panel = e.target.closest(".coach-panel");
+  if (e.target.closest("[data-coach]")) return openCoach(e.target.closest("[data-bullet]"));
+  if (panel && e.target.closest("[data-coachclose]")) return panel.remove();
+  if (panel && e.target.closest("[data-coachrewrite]")) return coachRewrite(panel, e.target.closest("button"));
+  if (panel && e.target.closest("[data-coachaccept]")) return coachAccept(panel);
   if (e.target.closest("[data-addbullet]")) {
     $(".bullets", card).insertAdjacentHTML("beforeend", bulletRow({ id: newId("b"), text: "", skills: [] }));
   } else if (e.target.closest("[data-delbullet]")) {

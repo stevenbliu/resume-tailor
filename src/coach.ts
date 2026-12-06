@@ -47,12 +47,13 @@ export function weakness(b: Bullet): Weakness {
 }
 
 export const QuestionsSchema = z.object({
-  questions: z.array(z.object({ question: z.string(), why: z.string() })).max(3),
+  questions: z.array(z.object({ question: z.string(), why: z.string().default("") })).max(3).default([]),
 });
 
 export const CoachRewriteSchema = z.object({
+  // skills first: Gemma sometimes loops on whitespace after a long string field (see DESIGN "Model output handling").
+  skills: z.array(z.string()).default([]),
   text: z.string(),
-  skills: z.array(z.string()),
 });
 
 export const COACH_VERSION = "2026-12-06.1";
@@ -103,7 +104,7 @@ export async function coachRewrite(
     user: `Role: ${role ? `${role.title}${role.org ? ` at ${role.org}` : ""}` : "(unknown)"}\n<original>\n${b.text}\n</original>\n<answers>\n${qa || "(none)"}\n</answers>`,
     schema: CoachRewriteSchema,
     temperature: 0.3,
-    maxTokens: 600,
+    maxTokens: 400,
     thinking: cfg.thinking,
   });
   return { ...r.data, flags: checkCoached(b, role, answers, r.data.text), usage: r.usage };

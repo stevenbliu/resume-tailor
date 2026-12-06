@@ -38,3 +38,10 @@ table.jobs td, table.jobs th { text-align: left; padding: 8px 6px; border-bottom
 .toast { position: fixed; bottom: 18px; right: 18px; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 .spin::after { content: " ⏳"; }
+button.icon.coach-btn { opacity: .35; } button.icon.coach-btn.weak { opacity: 1; } button.icon.coach-btn:hover { opacity: 1; color: inherit; }
+.bullets li.coach-panel { display: block; background: #f6f4ff; border-radius: 8px; padding: 8px 10px; margin: 2px 0 6px; }
+.coach-qs { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 6px 10px; align-items: center; }
+.coach-qs label { margin: 0; }
+.coach-result { margin-top: 8px; }
+.coach-result .before { color: var(--muted); text-decoration: line-through; font-size: 13px; }
+.coach-result .after { font-weight: 500; margin-top: 2px; }
