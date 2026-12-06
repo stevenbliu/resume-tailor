@@ -194,6 +194,8 @@ export interface VerifyLetterInput {
   posting: string;
   company: string;
   title: string;
+  /** Third-party text about the company; its facts may appear as facts about the company, never as mine. */
+  companyInfo?: string;
 }
 
 export interface VerifyLetterResult {
@@ -212,13 +214,19 @@ export function verifyLetter(inp: VerifyLetterInput): VerifyLetterResult {
   const posting = norm(inp.posting);
   const myNums = new Set(numbersIn(`${srcText} ${inp.motivation}`));
   const postingNums = new Set(numbersIn(inp.posting));
+  const companyInfo = inp.companyInfo?.trim() ?? "";
+  const companyText = norm(companyInfo);
+  const companyNums = new Set(numbersIn(companyInfo));
 
   const hasNote = !!inp.motivation.trim();
   const paragraphs = cleanParagraphs(inp.letter.paragraphs).map((para, i) => {
     const ids: string[] = [];
     for (const raw of para.source_ids) {
       const id = raw.trim();
-      if (id === "note") {
+      if (id === "company") {
+        if (companyInfo) ids.push(id);
+        else flags.push({ level: "info", code: "company_cited_but_empty", message: `Paragraph ${i + 1} cited company info you didn't add.` });
+      } else if (id === "note") {
         // Citing an empty note is sloppy bookkeeping, not a factual claim; the text checks below still run.
         if (hasNote) ids.push(id);
         else flags.push({ level: "info", code: "note_cited_but_empty", message: `Paragraph ${i + 1} cited a note you didn't write.` });
@@ -229,6 +237,10 @@ export function verifyLetter(inp: VerifyLetterInput): VerifyLetterResult {
     }
     for (const n of numbersIn(para.text)) {
       if (myNums.has(n)) continue;
+      if (companyNums.has(n)) {
+        flags.push({ level: "info", code: "company_number", message: `Paragraph ${i + 1}: "${n}" comes from the company info. Fine about the company, wrong if claimed as yours.` });
+        continue;
+      }
       flags.push(
         postingNums.has(n)
           ? { level: "warn", code: "posting_number", message: `Paragraph ${i + 1}: "${n}" comes from the posting, not your experience. Check it isn't claimed as yours.` }
@@ -240,6 +252,10 @@ export function verifyLetter(inp: VerifyLetterInput): VerifyLetterResult {
       const k = termKey(t);
       if (!k || seen.has(k) || mine.includes(k)) continue;
       seen.add(k);
+      if (companyText.includes(k)) {
+        flags.push({ level: "info", code: "company_term", message: `Paragraph ${i + 1}: "${t}" comes from the company info. Fine about the company, wrong if claimed as your experience.` });
+        continue;
+      }
       flags.push(
         posting.includes(k)
           ? { level: "info", code: "posting_term", message: `Paragraph ${i + 1}: "${t}" comes from the posting. Fine about the company, wrong if claimed as your experience.` }

@@ -44,7 +44,23 @@ document.querySelectorAll("nav.tabs button").forEach((b) =>
 );
 
 // ---------- jobs ----------
+// Outcome stats (D26): callback rate per resume version, from the versions I actually sent.
+async function loadStats() {
+  const s = await api("GET", "/api/stats");
+  const el = $("#stats");
+  if (!s.total.applied) {
+    el.innerHTML = `<span class="muted">📊 Outcomes appear here once you mark jobs "applied" (the sent resume version is recorded).</span>`;
+    return;
+  }
+  const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
+  const row = (g) => `<tr><td>${esc(g.version)}</td><td>${g.applied}</td><td>${g.callbacks}</td><td>${pct(g.callback_rate)}</td><td>${g.offers}</td><td>${g.rejected}</td><td>${g.waiting}</td></tr>`;
+  el.innerHTML = `<div class="row"><b>📊 Outcomes</b><span class="muted">callback = interview or offer · small numbers are a trend, not proof</span></div>
+    <table class="jobs stats"><thead><tr><th>Resume version</th><th>Applied</th><th>Callbacks</th><th>Rate</th><th>Offers</th><th>Rejected</th><th>Waiting</th></tr></thead>
+    <tbody>${s.groups.map(row).join("")}${s.groups.length > 1 ? row({ ...s.total, version: "all" }) : ""}</tbody></table>`;
+}
+
 async function loadJobs() {
+  loadStats().catch(() => {});
   const jobs = await api("GET", "/api/jobs");
   $("#jobs").innerHTML =
     jobs
@@ -72,7 +88,12 @@ $("#jobs").addEventListener("click", async (e) => {
 });
 $("#jobs").addEventListener("change", async (e) => {
   const s = e.target.closest("[data-status]");
-  if (s) await api("PATCH", `/api/jobs/${s.dataset.status}`, { status: s.value });
+  if (s) {
+    const out = await api("PATCH", `/api/jobs/${s.dataset.status}`, { status: s.value });
+    if (s.value === "applied" && out.job?.sent_resume_id) toast("Recorded the resume version you sent");
+    loadStats().catch(() => {});
+    if ($("#job-detail [data-job]")?.dataset.job === s.dataset.status) showJob(s.dataset.status);
+  }
 });
 
 $("#add-job").addEventListener("click", (e) =>
@@ -89,7 +110,7 @@ $("#add-job").addEventListener("click", (e) =>
 async function showJob(id) {
   const { job, resumes, letters } = await api("GET", `/api/jobs/${id}`);
   const el = $("#job-detail");
-  el.innerHTML = `<div class="card">
+  el.innerHTML = `<div class="card" data-job="${job.id}">
     <div class="row"><h3 class="grow" style="margin:0">${esc(job.title)} · ${esc(job.company)}</h3>
       ${job.url ? `<a href="${esc(job.url)}" target="_blank" rel="noopener">posting ↗</a>` : ""}
       <select id="mode" title="Retrieval mode"><option value="retrieve">search bank</option><option value="full">whole bank</option></select>
@@ -97,16 +118,41 @@ async function showJob(id) {
       <button class="btn primary" id="tailor">Tailor resume</button></div>
     <div style="margin:10px 0">${job.requirements.map((r) => `<span class="pill ${r.kind}" title="${esc(r.keywords.join(", "))}">${esc(r.id)} ${esc(r.text)}</span>`).join("")}</div>
     <label>Notes</label><textarea id="notes" style="min-height:50px">${esc(job.notes)}</textarea>
-    <div id="resumes" style="margin-top:10px">${resumes.map(resumeRow).join("") || `<span class="muted">No resumes yet.</span>`}</div>
+    ${job.applied_at ? `<div class="muted" style="margin-top:6px">📮 Applied ${esc(job.applied_at.slice(0, 10))}: the ✅ versions were recorded as sent. Click ✅ on another row to change.</div>` : ""}
+    <div id="resumes" style="margin-top:10px">${resumes.map((r) => resumeRow(r, job)).join("") || `<span class="muted">No resumes yet.</span>`}</div>
     ${resumes.length > 1 ? `<button class="btn" id="compare" style="margin-top:6px" title="Blind side-by-side: pick the better one">Compare 2 selected</button>` : ""}
     <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
     <label for="motivation">Why this job, in your own words (optional). The cover letter uses only this for "why you"; leave blank for a neutral line.</label>
     <textarea id="motivation" style="min-height:60px" placeholder="e.g. I use their product daily; I want to work on payments at scale">${esc(job.motivation)}</textarea>
+    <details id="company-box" ${job.company_info ? "open" : ""} style="margin-top:8px"><summary>🏢 Company info for the letter ${job.company_info ? `<span class="pill">${job.company_info.length} chars</span>` : `<span class="muted">(optional)</span>`}</summary>
+      <div class="row" style="margin-top:6px"><input id="company-url" class="grow" placeholder="About / mission / blog page URL" value="${esc(job.company_url || "")}"><button class="btn" id="company-fetch">Fetch</button></div>
+      <textarea id="company-info" style="min-height:70px;margin-top:6px" placeholder="…or paste a few paragraphs about the company. The letter may use these facts about the company, never as yours.">${esc(job.company_info || "")}</textarea>
+    </details>
     <div class="row" style="margin-top:8px"><button class="btn primary" id="letter" ${resumes.length ? "" : "disabled title='Tailor a resume first'"}>Write cover letter</button>
       <span class="muted">${resumes.length ? "Uses the newest resume's bullets." : "Tailor a resume first."}</span></div>
-    <div id="letters" style="margin-top:8px">${letters.map(letterRow).join("")}</div>
+    <div id="letters" style="margin-top:8px">${letters.map((l) => letterRow(l, job)).join("")}</div>
   </div>`;
   $("#notes").addEventListener("change", (e) => api("PATCH", `/api/jobs/${id}`, { notes: e.target.value }));
+  $("#company-info").addEventListener("change", async (e) => {
+    await api("PATCH", `/api/jobs/${id}`, { company_info: e.target.value });
+    toast("Company info saved");
+  });
+  $("#company-fetch").addEventListener("click", (e) =>
+    busy(e.target, async () => {
+      const r = await api("POST", `/api/jobs/${id}/company`, { url: $("#company-url").value });
+      $("#company-info").value = r.company_info;
+      toast(`Fetched ${r.company_info.length} chars, review and trim it`);
+    }),
+  );
+  el.querySelector(".card").addEventListener("click", async (e) => {
+    const sent = e.target.closest("[data-sent]");
+    if (!sent) return;
+    const [kind, sid] = sent.dataset.sent.split(":");
+    await api("PATCH", `/api/jobs/${id}`, { [kind === "resume" ? "sent_resume_id" : "sent_letter_id"]: sid });
+    toast("Marked as sent");
+    showJob(id);
+    loadStats().catch(() => {});
+  });
   $("#compare")?.addEventListener("click", () => {
     const sel = [...document.querySelectorAll("[data-pick]:checked")].map((x) => x.dataset.pick);
     if (sel.length !== 2) return toast("Tick exactly two resumes");
@@ -133,7 +179,7 @@ async function showJob(id) {
     busy(e.target, async () => {
       const out = await api("POST", `/api/jobs/${id}/tailor`, { config: { mode: $("#mode").value, passes: +$("#passes").value } });
       toast(`${out.stats.bullets} bullets, ${out.stats.mustCovered}/${out.stats.mustTotal} must-haves${neurons(out.usage)}`);
-      await api("PATCH", `/api/jobs/${id}`, { status: "tailored" }).catch(() => {});
+      if (job.status === "saved") await api("PATCH", `/api/jobs/${id}`, { status: "tailored" }).catch(() => {});
       window.open(`/resume.html?id=${out.id}`, "_blank");
       showJob(id);
       loadJobs();
@@ -141,12 +187,19 @@ async function showJob(id) {
   );
 }
 
-function resumeRow(r) {
+const sentMark = (kind, rowId, job) =>
+  job?.applied_at
+    ? (kind === "resume" ? job.sent_resume_id : job.sent_letter_id) === rowId
+      ? `<span title="This version was sent">✅</span>`
+      : `<button class="icon" data-sent="${kind}:${rowId}" title="Mark this version as the one I sent">☐</button>`
+    : "";
+
+function resumeRow(r, job) {
   const errs = r.flags.filter((f) => f.level !== "info").length;
   const s = r.usage?.stats;
   const cov = r.scores?.coverage;
   const j = r.scores?.judge;
-  return `<div class="row" style="padding:4px 0"><input type="checkbox" data-pick="${r.id}" style="width:auto" title="Select to compare">
+  return `<div class="row" style="padding:4px 0">${sentMark("resume", r.id, job)}<input type="checkbox" data-pick="${r.id}" style="width:auto" title="Select to compare">
     <a href="/resume.html?id=${r.id}" target="_blank">${esc(r.created_at)}</a>
     <span class="muted">${r.usage?.passes === 2 ? "polished" : "quick"} · ${r.mode}${s ? ` · ${s.mustCovered}/${s.mustTotal} must-haves` : ""}</span>
     <span class="pill">${errs} flag${errs === 1 ? "" : "s"}</span>
@@ -154,9 +207,9 @@ function resumeRow(r) {
     ${j ? `<span class="pill" title="${esc(j.top_issues.join(" · "))}">⭐ ${j.overall}/10</span>` : `<button class="btn" data-score="${r.id}" title="Ask the judge model (~150 neurons)">Score</button>`}</div>`;
 }
 
-function letterRow(l) {
+function letterRow(l, job) {
   const warns = l.flags.filter((f) => f.level !== "info").length;
-  return `<div class="row" style="padding:4px 0">✉️ <a href="/cover.html?id=${l.id}" target="_blank">${esc(l.created_at)}</a>
+  return `<div class="row" style="padding:4px 0">${sentMark("letter", l.id, job)}✉️ <a href="/cover.html?id=${l.id}" target="_blank">${esc(l.created_at)}</a>
     <span class="muted">${l.usage?.stats ? `${l.usage.stats.words} words` : ""}</span>
     <span class="pill">${warns} flag${warns === 1 ? "" : "s"}</span></div>`;
 }

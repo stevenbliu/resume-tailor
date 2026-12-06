@@ -28,6 +28,12 @@ npm test               # unit tests, no network
 npm run typecheck
 ```
 
+## Headless UI checks
+
+With the eval server running (`npm run dev:eval`), `npm run e2e` drives system Chrome headless (GPU flags)
+through the coach, one-page fit, skill groups, company-info letter and outcome tracking. ~60 neurons per run.
+`node --experimental-strip-types e2e/ui.ts --only coach,fit` runs a subset.
+
 ## Eval (compare models / retrieval modes)
 
 Uses a fictional person (`eval/fixtures/bank.json`) and 8 postings (`eval/fixtures/jobs.json`)

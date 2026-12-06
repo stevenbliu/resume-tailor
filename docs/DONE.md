@@ -6,3 +6,5 @@
 - 2026-12-06: Quality scoring (keyword coverage, gpt-oss judge, both-orders head-to-head, blind compare page)
 - 2026-12-06: Polished mode (draft, critique, revise); measured 3/2/3 vs quick at 3-4x cost, so quick stays default
 - 2026-12-06: Experience coach (🪄 on weak bullets: questions, grounded rewrite, accept); headless e2e check
+- 2026-12-06: Polish: auto one-page fit + trim, grouped skills, company info (paste or fetch) for letters
+- 2026-12-06: Outcome tracking: sent versions recorded on "applied", callback stats card by resume version

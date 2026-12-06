@@ -41,9 +41,9 @@ Non-goals: multi-user, auto-submitting applications, scraping LinkedIn/Indeed.
 | D21 | No paid/frontier writing model for now; stay on free Workers AI models | Chosen in chat (option 2 declined) | Decided (2026-12-06) |
 | D22 | Quality scoring = keyword coverage (code) + rubric judge (`gpt-oss-120b`, a different model family than the writer) + my side-by-side picks to check the judge | Grounding metrics say "safe", not "good"; a judge from another family reduces self-preference; my picks keep the judge honest | Proposed |
 | D23 | Tailoring may rewrite properly (lead with result, use posting terms when the source describes the same thing), then a critique pass and a revise pass; the checker still runs last. Built as "polished" (passes=2); **default stays "quick"** (passes=1), polished is an option per tailor | Head-to-head on 8 postings: polished 3 wins / quick 2 / 3 ties, at ~3-4x the neurons and time (see Eval results). Not a clear enough win to be the default | Proposed (default = quick) |
-| D24 | Experience coach: asks me up to 3 questions per weak bullet; the improved bullet may use only the original + my answers and is checked like any rewrite; I accept before it's saved | Better input is the biggest quality lever and stays grounded because facts come from me | Proposed |
-| D25 | Company info: I paste text or give a URL the Worker fetches; stored on the job, treated as untrusted data, usable only for facts about the company, cited as "company" | Letters get specific without the model inventing company facts | Proposed |
-| D26 | Outcome tracking: when a job moves to "applied", record which resume/letter version was sent; stats group callback rate by prompt version, mode and passes | The only true quality signal, slow but real | Proposed |
+| D24 | Experience coach: asks me up to 3 questions per weak bullet; the improved bullet may use only the original + my answers and is checked like any rewrite; I accept before it's saved | Better input is the biggest quality lever and stays grounded because facts come from me | Decided (chosen in chat 2026-12-06); built |
+| D25 | Company info: I paste text or give a URL the Worker fetches; stored on the job, treated as untrusted data, usable only for facts about the company, cited as "company" | Letters get specific without the model inventing company facts | Decided (chosen in chat 2026-12-06); built |
+| D26 | Outcome tracking: when a job moves to "applied", record which resume/letter version was sent; stats group callback rate by prompt version, mode and passes | The only true quality signal, slow but real | Decided (chosen in chat 2026-12-06); built |
 | D15 | Real personal data stays out of git (`eval/private/` gitignored); tests/evals use a fictional fixture person | Repo hygiene even though the repo is private | Proposed |
 
 ## Architecture
@@ -185,3 +185,35 @@ Findings:
   so it can't tell two versions apart. The both-orders head-to-head is the useful comparison; my blind
   picks (compare page) check the judge.
 - Polished is a modest, inconsistent gain for 3-4x the cost → default quick, polished on demand.
+
+## Coach, polish, outcomes (built 2026-12-06)
+
+**Experience coach (D24).** `weakness()` scores each bullet (no numbers +2, duty opener +2, vague +1,
+<9 words +1, >35 words +1, no tools +1); bullets scoring ≥3 get a highlighted 🪄. Coach = up to 3 questions,
+then a rewrite from the original + my answers only, checked by `checkCoached` (numbers/terms must come from
+the original, its role, or my answers). Nothing saves until I click Accept. ~3 neurons per rewrite.
+Lesson: Gemma looped on whitespace after a long string field (hit max_tokens, 600 tokens for a 30-token
+answer); short fields first in the schema fixed it. `chatJson` now logs any call that hits max_tokens.
+
+**One-page fit.** The resume page is exactly letter size (border-box). On load it measures itself and steps
+type down (10.5 → 10.25 → 10 → 9.75 pt, tighter line height and section gaps) until it fits. If it still
+overflows, "Trim weakest bullet" removes bullets in `trimOrder`: covers nothing → covers only nice-to-haves →
+the rest; within a tier, the last bullet of the role with the most bullets. Trims are page edits (not saved).
+
+**Skill grouping.** Deterministic dictionary (`public/skills.js`): Languages, Frameworks, Data, Cloud & DevOps,
+Tools, Other. Flat list when fewer than 6 skills or only one group.
+
+**Company info (D25).** Paste text, or give a URL the Worker fetches (http/https only, 10 s timeout, readable
+paragraphs only, max 6,000 chars). Shown to the letter model as `<company_info>` (untrusted) and citable as
+"company". Checker: company numbers/terms are info flags (fine about the company), not warnings. Letter
+prompt 2026-12-06.1. Spot check: 3/3 letters used company facts, 0 warnings; an injection line inside the
+company text did not reach the letter. Company info that names a different company is ignored by the model.
+
+**Outcome tracking (D26).** The first move to "applied" records `sent_resume_id` / `sent_letter_id` (latest
+versions; ☐/✅ on rows to change) and `applied_at`; later status moves keep them. `/api/stats` groups jobs
+by the sent resume's `prompt_version · mode · quick/polished`; callback = interview or offer. Tailoring no
+longer resets status to "tailored" unless the job is still "saved".
+
+**Checks.** Unit tests (68) + headless e2e (`npm run e2e`, Playwright driving system Chrome with GPU flags
+against the eval server): coach, fit + trim, skill groups, company letter, outcomes. ~60 neurons per e2e run.
+

@@ -45,3 +45,5 @@ button.icon.coach-btn { opacity: .35; } button.icon.coach-btn.weak { opacity: 1;
 .coach-result { margin-top: 8px; }
 .coach-result .before { color: var(--muted); text-decoration: line-through; font-size: 13px; }
 .coach-result .after { font-weight: 500; margin-top: 2px; }
+table.stats { margin-top: 6px; font-size: 13px; } table.stats td:not(:first-child), table.stats th:not(:first-child) { text-align: right; }
+#company-box summary { cursor: pointer; font-size: 14px; }

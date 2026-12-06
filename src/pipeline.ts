@@ -65,6 +65,7 @@ export interface LetterInput {
   company: string;
   title: string;
   motivation: string;
+  companyInfo?: string;
 }
 
 export interface LetterOutput {
@@ -95,6 +96,7 @@ export async function writeCoverLetter(ai: AiClient, inp: LetterInput, cfg: RunC
     posting: inp.posting,
     company: inp.company,
     title: inp.title,
+    companyInfo: inp.companyInfo,
   });
   return { letter: v.clean, flags: v.flags, stats: v.stats, usage: r.usage, model: cfg.chatModel, prompt_version: LETTER_PROMPT_VERSION };
 }

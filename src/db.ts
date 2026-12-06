@@ -120,6 +120,11 @@ const rowToJob = (r: any): Job => ({
   status: r.status,
   notes: r.notes,
   motivation: r.motivation ?? "",
+  company_info: r.company_info ?? "",
+  company_url: r.company_url ?? "",
+  sent_resume_id: r.sent_resume_id ?? null,
+  sent_letter_id: r.sent_letter_id ?? null,
+  applied_at: r.applied_at ?? null,
   created_at: r.created_at,
 });
 
@@ -139,21 +144,40 @@ export async function listJobs(db: D1Database): Promise<(Omit<Job, "posting"> & 
   const { results } = await db
     .prepare(
       `SELECT j.id, j.company, j.title, j.url, j.requirements, j.status, j.notes, j.motivation, j.created_at,
+       j.company_url, j.sent_resume_id, j.sent_letter_id, j.applied_at, length(j.company_info) > 0 AS has_company_info,
        (SELECT COUNT(*) FROM resumes r WHERE r.job_id = j.id) AS resumes,
        (SELECT COUNT(*) FROM cover_letters c WHERE c.job_id = j.id) AS letters FROM jobs j ORDER BY j.created_at DESC`,
     )
     .all<any>();
-  return results.map((r) => ({ ...rowToJob({ ...r, posting: "" }), resumes: r.resumes, letters: r.letters }));
+  return results.map((r) => ({ ...rowToJob({ ...r, posting: "", company_info: r.has_company_info ? "…" : "" }), resumes: r.resumes, letters: r.letters }));
 }
 
-export async function updateJob(db: D1Database, id: string, p: Partial<Pick<Job, "status" | "notes" | "motivation" | "company" | "title" | "url" | "requirements">>): Promise<void> {
+export type JobPatch = Partial<
+  Pick<Job, "status" | "notes" | "motivation" | "company" | "title" | "url" | "requirements" | "company_info" | "company_url" | "sent_resume_id" | "sent_letter_id" | "applied_at">
+>;
+
+export async function updateJob(db: D1Database, id: string, p: JobPatch): Promise<Job | null> {
   const cur = await getJob(db, id);
-  if (!cur) return;
+  if (!cur) return null;
   const n = { ...cur, ...p };
   await db
-    .prepare("UPDATE jobs SET company=?, title=?, url=?, requirements=?, status=?, notes=?, motivation=? WHERE id=?")
-    .bind(n.company, n.title, n.url, JSON.stringify(n.requirements), n.status, n.notes, n.motivation, id)
+    .prepare(
+      "UPDATE jobs SET company=?, title=?, url=?, requirements=?, status=?, notes=?, motivation=?, company_info=?, company_url=?, sent_resume_id=?, sent_letter_id=?, applied_at=? WHERE id=?",
+    )
+    .bind(n.company, n.title, n.url, JSON.stringify(n.requirements), n.status, n.notes, n.motivation, n.company_info ?? "", n.company_url ?? "", n.sent_resume_id ?? null, n.sent_letter_id ?? null, n.applied_at ?? null, id)
     .run();
+  return n;
+}
+
+/** One row per job I applied to, with the version of the resume I sent (D26). */
+export async function outcomeRows(db: D1Database): Promise<{ status: string; prompt_version: string; mode: string; usage: string; applied_at: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT j.status, j.applied_at, r.prompt_version, r.mode, r.usage FROM jobs j JOIN resumes r ON r.id = j.sent_resume_id
+       WHERE j.sent_resume_id IS NOT NULL ORDER BY j.applied_at`,
+    )
+    .all<any>();
+  return results;
 }
 
 export async function deleteJob(db: D1Database, id: string): Promise<void> {

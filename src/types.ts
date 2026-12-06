@@ -49,6 +49,13 @@ export interface Job {
   notes: string;
   /** My own words on why I want this job; the only source for "why you" in cover letters. */
   motivation: string;
+  /** Pasted or fetched text about the company (untrusted, third-party); letters may cite it as "company". */
+  company_info?: string;
+  company_url?: string;
+  /** Outcome tracking (D26): what I actually sent, recorded when the job first moves to "applied". */
+  sent_resume_id?: string | null;
+  sent_letter_id?: string | null;
+  applied_at?: string | null;
   created_at?: string;
 }
 

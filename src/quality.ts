@@ -195,3 +195,46 @@ export async function judgePairBothWays(
   };
   return { result: v1 === v2 ? v1 : "tie", reasons: [first.reason, second.reason], usage };
 }
+
+// ---------- outcome tracking (D26) ----------
+
+export const CALLBACK_STATUSES = ["interview", "offer"];
+
+export interface OutcomeGroup {
+  version: string;
+  applied: number;
+  callbacks: number;
+  offers: number;
+  rejected: number;
+  waiting: number;
+  callback_rate: number | null;
+}
+
+/** Callback rate per resume version (prompt version · mode · quick/polished). Small n: read as a trend, not proof. */
+export function outcomeStats(rows: { status: string; prompt_version: string; mode: string; usage: unknown }[]): { total: OutcomeGroup; groups: OutcomeGroup[] } {
+  const empty = (version: string): OutcomeGroup => ({ version, applied: 0, callbacks: 0, offers: 0, rejected: 0, waiting: 0, callback_rate: null });
+  const groups = new Map<string, OutcomeGroup>();
+  const total = empty("all");
+  for (const r of rows) {
+    let usage: any = r.usage;
+    if (typeof usage === "string") {
+      try {
+        usage = JSON.parse(usage);
+      } catch {
+        usage = {};
+      }
+    }
+    const version = `${r.prompt_version} · ${r.mode} · ${usage?.passes === 2 ? "polished" : "quick"}`;
+    const g = groups.get(version) ?? empty(version);
+    groups.set(version, g);
+    for (const x of [g, total]) {
+      x.applied++;
+      if (CALLBACK_STATUSES.includes(r.status)) x.callbacks++;
+      if (r.status === "offer") x.offers++;
+      if (r.status === "rejected") x.rejected++;
+      if (r.status === "applied") x.waiting++;
+    }
+  }
+  for (const x of [total, ...groups.values()]) x.callback_rate = x.applied ? Math.round((x.callbacks / x.applied) * 100) / 100 : null;
+  return { total, groups: [...groups.values()].sort((a, b) => b.applied - a.applied) };
+}

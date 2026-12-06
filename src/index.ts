@@ -4,8 +4,9 @@ import { CHAT_MODELS, DEFAULT_CONFIG, resolveConfig, type RunConfig } from "./co
 import * as db from "./db.ts";
 import { bulletEmbedText, extractRequirements, splitImport, tailor, writeCoverLetter } from "./pipeline.ts";
 import type { Bullet, CoverLetter, Role, RoleKind, TailoredResume } from "./types.ts";
+import { cleanCompanyUrl, COMPANY_INFO_MAX, fetchCompanyInfo } from "./company.ts";
 import { coachQuestions, coachRewrite, weakness, type Answer } from "./coach.ts";
-import { bankText, judge, judgePairBothWays, JUDGE_PROMPT_VERSION, keywordCoverage, letterText, resumeText, summarisePreferences } from "./quality.ts";
+import { bankText, judge, judgePairBothWays, JUDGE_PROMPT_VERSION, keywordCoverage, letterText, outcomeStats, resumeText, summarisePreferences } from "./quality.ts";
 
 type Env = { DB: D1Database; AI: Ai; ASSETS: Fetcher };
 
@@ -206,12 +207,48 @@ app.get("/api/jobs/:id", async (c) => {
 });
 
 app.patch("/api/jobs/:id", async (c) => {
+  const id = c.req.param("id");
   const b = await c.req.json<any>();
-  const p: Record<string, unknown> = {};
-  for (const k of ["status", "notes", "motivation", "company", "title", "url"] as const) if (typeof b[k] === "string") p[k] = str(b[k], 5000);
-  await db.updateJob(c.env.DB, c.req.param("id"), p);
-  return c.json({ ok: true });
+  const p: db.JobPatch = {};
+  for (const k of ["status", "notes", "motivation", "company", "title", "url", "company_url"] as const) if (typeof b[k] === "string") p[k] = str(b[k], 5000);
+  if (typeof b.company_info === "string") p.company_info = str(b.company_info, COMPANY_INFO_MAX);
+  // Outcome tracking (D26): the first move to "applied" records what I sent (latest versions unless I pick).
+  if (p.status === "applied") {
+    const cur = await db.getJob(c.env.DB, id);
+    if (cur && !cur.applied_at) {
+      const [resumes, letters] = await Promise.all([db.listResumes(c.env.DB, id), db.listLetters(c.env.DB, id)]);
+      const pick = (want: unknown, rows: { id: string }[]) => (typeof want === "string" && rows.some((r) => r.id === want) ? want : (rows[0]?.id ?? null));
+      p.sent_resume_id = pick(b.sent_resume_id, resumes);
+      p.sent_letter_id = pick(b.sent_letter_id, letters);
+      p.applied_at = new Date().toISOString();
+    }
+  }
+  for (const k of ["sent_resume_id", "sent_letter_id"] as const) if (typeof b[k] === "string" && p.status !== "applied") p[k] = str(b[k], 50);
+  const job = await db.updateJob(c.env.DB, id, p);
+  if (!job) return c.json({ error: "not found" }, 404);
+  const { posting: _p, ...rest } = job;
+  return c.json({ ok: true, job: rest });
 });
+
+/** Fetch a company page into the job's company info (D25). The text is third-party data. */
+app.post("/api/jobs/:id/company", async (c) => {
+  const id = c.req.param("id");
+  const b = await c.req.json<any>().catch(() => ({}));
+  const url = cleanCompanyUrl(str(b.url, 1000));
+  if (!url) return c.json({ error: "give an http(s) URL" }, 400);
+  let text: string;
+  try {
+    text = await fetchCompanyInfo(url);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 502);
+  }
+  const job = await db.updateJob(c.env.DB, id, { company_info: text, company_url: url.toString() });
+  if (!job) return c.json({ error: "not found" }, 404);
+  return c.json({ company_info: text, company_url: url.toString() });
+});
+
+/** Callback rate by resume version for the jobs I applied to (D26). */
+app.get("/api/stats", async (c) => c.json(outcomeStats(await db.outcomeRows(c.env.DB))));
 
 app.delete("/api/jobs/:id", async (c) => {
   await db.deleteJob(c.env.DB, c.req.param("id"));
@@ -306,7 +343,7 @@ app.post("/api/jobs/:id/cover-letter", async (c) => {
   if (!sources.length) return c.json({ error: "that resume has no bullets to draw on" }, 400);
   const out = await writeCoverLetter(
     c.get("ai"),
-    { profile, roles, sources, requirements: job.requirements, posting: job.posting, company: job.company, title: job.title, motivation: job.motivation },
+    { profile, roles, sources, requirements: job.requirements, posting: job.posting, company: job.company, title: job.title, motivation: job.motivation, companyInfo: job.company_info },
     resolveConfig(b?.config),
   );
   const id = db.newId("cl");
