@@ -1,12 +1,12 @@
 // The workflow (DESIGN.md D5): code orchestrates fixed steps; the model only sees what we pass.
 import type { AiClient } from "./ai.ts";
 import type { RunConfig } from "./config.ts";
-import { EXTRACT_SYSTEM, extractUser, SPLIT_SYSTEM, splitUser, TAILOR_SYSTEM, tailorUser, PROMPT_VERSION } from "./prompts.ts";
+import { EXTRACT_SYSTEM, extractUser, LETTER_PROMPT_VERSION, LETTER_SYSTEM, letterUser, SPLIT_SYSTEM, splitUser, TAILOR_SYSTEM, tailorUser, PROMPT_VERSION } from "./prompts.ts";
 import { requirementQuery, retrieve } from "./retrieve.ts";
-import { ExtractSchema, SplitSchema, TailorSchema, type ExtractResult, type SplitResult } from "./schemas.ts";
-import type { Bullet, Flag, Profile, Requirement, Role, TailoredResume, Usage } from "./types.ts";
+import { ExtractSchema, LetterSchema, SplitSchema, TailorSchema, type ExtractResult, type SplitResult } from "./schemas.ts";
+import type { Bullet, CoverLetter, Flag, Profile, Requirement, Role, TailoredResume, Usage } from "./types.ts";
 import { addUsage, emptyUsage } from "./types.ts";
-import { verify } from "./verify.ts";
+import { verify, verifyLetter } from "./verify.ts";
 
 export async function splitImport(ai: AiClient, text: string, cfg: RunConfig): Promise<{ data: SplitResult; usage: Usage }> {
   const r = await ai.chat({ model: cfg.chatModel, system: SPLIT_SYSTEM, user: splitUser(text), schema: SplitSchema, temperature: 0, maxTokens: 8192, thinking: cfg.thinking });
@@ -49,6 +49,50 @@ export interface TailorOutput {
   model: string;
   mode: RunConfig["mode"];
   prompt_version: string;
+}
+
+export interface LetterInput {
+  profile: Profile;
+  roles: Role[];
+  /** Source bullets of the resume the letter is based on. */
+  sources: Bullet[];
+  requirements: Requirement[];
+  posting: string;
+  company: string;
+  title: string;
+  motivation: string;
+}
+
+export interface LetterOutput {
+  letter: CoverLetter;
+  flags: Flag[];
+  stats: ReturnType<typeof verifyLetter>["stats"];
+  usage: Usage;
+  model: string;
+  prompt_version: string;
+}
+
+export async function writeCoverLetter(ai: AiClient, inp: LetterInput, cfg: RunConfig): Promise<LetterOutput> {
+  const r = await ai.chat({
+    model: cfg.chatModel,
+    system: LETTER_SYSTEM,
+    user: letterUser(inp),
+    schema: LetterSchema,
+    temperature: 0.5,
+    maxTokens: 2048,
+    thinking: cfg.thinking,
+  });
+  const v = verifyLetter({
+    letter: r.data,
+    sources: new Map(inp.sources.map((b) => [b.id, b])),
+    roles: new Map(inp.roles.map((x) => [x.id, x])),
+    profile: inp.profile,
+    motivation: inp.motivation,
+    posting: inp.posting,
+    company: inp.company,
+    title: inp.title,
+  });
+  return { letter: v.clean, flags: v.flags, stats: v.stats, usage: r.usage, model: cfg.chatModel, prompt_version: LETTER_PROMPT_VERSION };
 }
 
 export async function tailor(ai: AiClient, inp: TailorInput, cfg: RunConfig): Promise<TailorOutput> {

@@ -52,7 +52,7 @@ async function loadJobs() {
         (j) => `<tr data-id="${j.id}">
       <td><a href="#" data-open="${j.id}">${esc(j.company || "—")}</a></td><td>${esc(j.title)}</td>
       <td><select data-status="${j.id}">${STATUSES.map((s) => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
-      <td>${j.resumes}</td><td><button class="icon" title="Delete" data-del="${j.id}">✕</button></td></tr>`,
+      <td title="resumes · cover letters">📄 ${j.resumes} · ✉️ ${j.letters ?? 0}</td><td><button class="icon" title="Delete" data-del="${j.id}">✕</button></td></tr>`,
       )
       .join("") || `<tr><td colspan="5" class="muted">No jobs yet.</td></tr>`;
 }
@@ -87,7 +87,7 @@ $("#add-job").addEventListener("click", (e) =>
 );
 
 async function showJob(id) {
-  const { job, resumes } = await api("GET", `/api/jobs/${id}`);
+  const { job, resumes, letters } = await api("GET", `/api/jobs/${id}`);
   const el = $("#job-detail");
   el.innerHTML = `<div class="card">
     <div class="row"><h3 class="grow" style="margin:0">${esc(job.title)} · ${esc(job.company)}</h3>
@@ -97,8 +97,23 @@ async function showJob(id) {
     <div style="margin:10px 0">${job.requirements.map((r) => `<span class="pill ${r.kind}" title="${esc(r.keywords.join(", "))}">${esc(r.id)} ${esc(r.text)}</span>`).join("")}</div>
     <label>Notes</label><textarea id="notes" style="min-height:50px">${esc(job.notes)}</textarea>
     <div id="resumes" style="margin-top:10px">${resumes.map(resumeRow).join("") || `<span class="muted">No resumes yet.</span>`}</div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+    <label for="motivation">Why this job, in your own words (optional). The cover letter uses only this for "why you"; leave blank for a neutral line.</label>
+    <textarea id="motivation" style="min-height:60px" placeholder="e.g. I use their product daily; I want to work on payments at scale">${esc(job.motivation)}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="letter" ${resumes.length ? "" : "disabled title='Tailor a resume first'"}>Write cover letter</button>
+      <span class="muted">${resumes.length ? "Uses the newest resume's bullets." : "Tailor a resume first."}</span></div>
+    <div id="letters" style="margin-top:8px">${letters.map(letterRow).join("")}</div>
   </div>`;
   $("#notes").addEventListener("change", (e) => api("PATCH", `/api/jobs/${id}`, { notes: e.target.value }));
+  $("#motivation").addEventListener("change", (e) => api("PATCH", `/api/jobs/${id}`, { motivation: e.target.value }));
+  $("#letter").addEventListener("click", (e) =>
+    busy(e.target, async () => {
+      const out = await api("POST", `/api/jobs/${id}/cover-letter`, { motivation: $("#motivation").value });
+      toast(`${out.stats.words} words${neurons(out.usage)}`);
+      window.open(`/cover.html?id=${out.id}`, "_blank");
+      showJob(id);
+    }),
+  );
   $("#tailor").addEventListener("click", (e) =>
     busy(e.target, async () => {
       const out = await api("POST", `/api/jobs/${id}/tailor`, { config: { mode: $("#mode").value } });
@@ -117,6 +132,13 @@ function resumeRow(r) {
   return `<div class="row" style="padding:4px 0"><a href="/resume.html?id=${r.id}" target="_blank">${esc(r.created_at)}</a>
     <span class="muted">${esc(r.model.split("/").pop())} · ${r.mode}${s ? ` · ${s.mustCovered}/${s.mustTotal} must-haves` : ""}</span>
     <span class="pill">${errs} flag${errs === 1 ? "" : "s"}</span></div>`;
+}
+
+function letterRow(l) {
+  const warns = l.flags.filter((f) => f.level !== "info").length;
+  return `<div class="row" style="padding:4px 0">✉️ <a href="/cover.html?id=${l.id}" target="_blank">${esc(l.created_at)}</a>
+    <span class="muted">${l.usage?.stats ? `${l.usage.stats.words} words` : ""}</span>
+    <span class="pill">${warns} flag${warns === 1 ? "" : "s"}</span></div>`;
 }
 
 // ---------- experience bank ----------

@@ -1,5 +1,5 @@
 // Deterministic grounding checks (DESIGN.md D7). The model proposes; this decides what ships.
-import type { Bullet, Flag, Profile, Requirement, Role, TailoredResume } from "./types.ts";
+import type { Bullet, CoverLetter, Flag, Profile, Requirement, Role, TailoredResume } from "./types.ts";
 
 export const MAX_BULLETS = 18;
 export const MAX_CHARS = 4200;
@@ -31,6 +31,9 @@ export function specificTerms(text: string): string[] {
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ");
+
+/** "Go-based" → "Go": generic suffixes are not claims; the base term is. */
+export const termKey = (t: string) => norm(t.replace(/-(based|driven|focused|heavy|first|native|scale|level|powered|centric)$/i, "")).trim();
 
 /**
  * Does a source plausibly support a requirement? Requirements with keywords need at least one
@@ -96,7 +99,7 @@ export function verify({ resume, bullets, roles, profile, requirements }: Verify
         if (!srcNums.has(n)) flags.push({ level: "warn", code: "new_number", message: `"${n}" is not in the source bullet.`, source_id: src.id });
       }
       for (const t of specificTerms(tb.text)) {
-        if (!sourceText.includes(norm(t).trim())) flags.push({ level: "warn", code: "new_term", message: `"${t}" is not in the source bullet.`, source_id: src.id });
+        if (!sourceText.includes(termKey(t))) flags.push({ level: "warn", code: "new_term", message: `"${t}" is not in the source bullet.`, source_id: src.id });
       }
       const covers = tb.covers.filter((c) => {
         const req = reqById.get(c);
@@ -126,7 +129,7 @@ export function verify({ resume, bullets, roles, profile, requirements }: Verify
     if (!bankNums.has(n)) flags.push({ level: "warn", code: "summary_number", message: `Summary number "${n}" is not in your bank.` });
   }
   for (const t of specificTerms(resume.summary)) {
-    if (!wholeBank.includes(norm(t).trim())) flags.push({ level: "warn", code: "summary_term", message: `Summary term "${t}" is not in your bank.` });
+    if (!wholeBank.includes(termKey(t))) flags.push({ level: "warn", code: "summary_term", message: `Summary term "${t}" is not in your bank.` });
   }
 
   const gaps = resume.gaps.filter((g) => reqIds.has(g.requirement_id));
@@ -149,4 +152,99 @@ export function verify({ resume, bullets, roles, profile, requirements }: Verify
     flags,
     stats: { bullets: all.length, chars, mustCovered: musts.filter((r) => covered.has(r.id)).length, mustTotal: musts.length, gaps: gaps.length },
   };
+}
+
+// ---------- cover letters (DESIGN.md D16-D19) ----------
+
+export const LETTER_MIN_WORDS = 150;
+export const LETTER_MAX_WORDS = 450;
+const CLICHES = [/i am writing to express/i, /\bpassionate\b/i, /\bthrilled\b/i, /\bperfect fit\b/i];
+
+const SIGNOFF = /\n*\s*(sincerely|best regards|kind regards|regards|best|thank you|thanks|warm regards|respectfully),?\s*(\n.*)?$/i;
+const GREETING = /^\s*(dear|hello|hi)\b[^,\n]*,\s*/i;
+
+/** Remove greetings/sign-offs the model put inside paragraphs and drop empty paragraphs. */
+export function cleanParagraphs(ps: CoverLetter["paragraphs"]): CoverLetter["paragraphs"] {
+  return ps
+    .map((p, i, all) => {
+      let text = p.text;
+      if (i === 0) text = text.replace(GREETING, "");
+      if (i === all.length - 1) text = text.replace(SIGNOFF, "");
+      return { ...p, text: text.trim() };
+    })
+    .filter((p) => p.text.length > 0);
+}
+
+export interface VerifyLetterInput {
+  letter: CoverLetter;
+  /** The experience entries the letter was allowed to draw on. */
+  sources: Map<string, Bullet>;
+  roles: Map<string, Role>;
+  profile: Profile;
+  motivation: string;
+  posting: string;
+  company: string;
+  title: string;
+}
+
+export interface VerifyLetterResult {
+  clean: CoverLetter;
+  flags: Flag[];
+  stats: { words: number; paragraphs: number };
+}
+
+export function verifyLetter(inp: VerifyLetterInput): VerifyLetterResult {
+  const flags: Flag[] = [];
+  const srcText = [...inp.sources.values()].map((b) => `${b.text} ${b.skills.join(" ")}`).join(" ");
+  const roleText = [...inp.roles.values()].map((r) => `${r.title} ${r.org}`).join(" ");
+  const p = inp.profile;
+  // What I may claim about myself, plus the job's own name.
+  const mine = norm([srcText, roleText, inp.motivation, p.name, p.headline, p.skills.join(" "), inp.company, inp.title].join(" "));
+  const posting = norm(inp.posting);
+  const myNums = new Set(numbersIn(`${srcText} ${inp.motivation}`));
+  const postingNums = new Set(numbersIn(inp.posting));
+
+  const hasNote = !!inp.motivation.trim();
+  const paragraphs = cleanParagraphs(inp.letter.paragraphs).map((para, i) => {
+    const ids: string[] = [];
+    for (const raw of para.source_ids) {
+      const id = raw.trim();
+      if (id === "note") {
+        // Citing an empty note is sloppy bookkeeping, not a factual claim; the text checks below still run.
+        if (hasNote) ids.push(id);
+        else flags.push({ level: "info", code: "note_cited_but_empty", message: `Paragraph ${i + 1} cited a note you didn't write.` });
+      } else if (inp.sources.has(id)) ids.push(id);
+      else if (inp.sources.has(`b_${id}`)) ids.push(`b_${id}`);
+      else if (id === "me" || id === "profile") continue;
+      else flags.push({ level: "warn", code: "unknown_source", message: `Paragraph ${i + 1} cites unknown source "${id}".` });
+    }
+    for (const n of numbersIn(para.text)) {
+      if (myNums.has(n)) continue;
+      flags.push(
+        postingNums.has(n)
+          ? { level: "warn", code: "posting_number", message: `Paragraph ${i + 1}: "${n}" comes from the posting, not your experience. Check it isn't claimed as yours.` }
+          : { level: "warn", code: "new_number", message: `Paragraph ${i + 1}: "${n}" is not in your experience.` },
+      );
+    }
+    const seen = new Set<string>();
+    for (const t of specificTerms(para.text)) {
+      const k = termKey(t);
+      if (!k || seen.has(k) || mine.includes(k)) continue;
+      seen.add(k);
+      flags.push(
+        posting.includes(k)
+          ? { level: "info", code: "posting_term", message: `Paragraph ${i + 1}: "${t}" comes from the posting. Fine about the company, wrong if claimed as your experience.` }
+          : { level: "warn", code: "new_term", message: `Paragraph ${i + 1}: "${t}" is not in your experience or the posting.` },
+      );
+    }
+    for (const re of CLICHES) {
+      if (re.test(para.text) && !re.test(inp.motivation)) flags.push({ level: "info", code: "cliche", message: `Paragraph ${i + 1}: cliché "${para.text.match(re)![0]}".` });
+    }
+    return { text: para.text, source_ids: ids };
+  });
+
+  const words = paragraphs.reduce((n, para) => n + para.text.split(/\s+/).filter(Boolean).length, 0);
+  if (words < LETTER_MIN_WORDS || words > LETTER_MAX_WORDS) flags.push({ level: "warn", code: "length", message: `${words} words; aim for 250-350.` });
+
+  return { clean: { greeting: inp.letter.greeting, paragraphs, closing: inp.letter.closing }, flags, stats: { words, paragraphs: paragraphs.length } };
 }

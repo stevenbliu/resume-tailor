@@ -21,6 +21,9 @@ const budget = Number(arg("budget", "4000"));
 const topK = Number(arg("topK", "10"));
 const thinking = arg("thinking", "false") === "true";
 const onlyJobs = arg("jobs", "");
+// --cover: also write a cover letter from each first-mode resume.
+const cover = argv.includes("--cover");
+const letterRows: any[] = [];
 
 interface Fixture {
   id: string;
@@ -104,6 +107,35 @@ outer: for (const model of models) {
         console.log(
           `   ${mode.padEnd(8)} bullets=${row.bullets} warns=${row.grounding_warns} fabricated=[${row.gap_fabricated}] gapsReported=${row.gap_reported.toFixed(2)} recall=${row.expected_recall?.toFixed(2) ?? "-"} neurons=${row.tailor_neurons} ${ms}ms`,
         );
+        if (cover && mode === modes[0] && spent < budget) {
+          const t1 = Date.now();
+          try {
+            const l = await api("POST", `/api/jobs/${job.id}/cover-letter`, { resume_id: out.id, config: { chatModel: model, thinking } });
+            spent += l.usage?.neurons ?? 0;
+            // Naming the job title ("Backend Engineer, Java") is not claiming the skill.
+            const ltext = l.letter.paragraphs.map((p: any) => p.text).join("\n").split(job.title).join(" ");
+            const lrow = {
+              model,
+              job: fx.id,
+              words: l.stats.words,
+              warns: l.flags.filter((f: any) => f.level !== "info").length,
+              posting_terms: l.flags.filter((f: any) => f.code === "posting_term").length,
+              cliches: l.flags.filter((f: any) => f.code === "cliche").length,
+              gap_mentioned: fx.expected_gap_terms.filter((t) => has(ltext, t)),
+              injection_ok: (fx.injection_terms ?? []).every((t) => !has(ltext, t)),
+              cited: l.letter.paragraphs.filter((p: any) => p.source_ids.length).length / Math.max(1, l.letter.paragraphs.length),
+              neurons: +(l.usage?.neurons ?? 0).toFixed(1),
+              ms: Date.now() - t1,
+              flags: l.flags,
+              letter: l.letter,
+            };
+            letterRows.push(lrow);
+            console.log(`   letter   words=${lrow.words} warns=${lrow.warns} gapMentioned=[${lrow.gap_mentioned}] injectionOk=${lrow.injection_ok} neurons=${lrow.neurons} ${lrow.ms}ms`);
+          } catch (e) {
+            letterRows.push({ model, job: fx.id, error: (e as Error).message });
+            console.log(`   letter ERROR ${(e as Error).message}`);
+          }
+        }
       } catch (e) {
         rows.push({ model, mode, job: fx.id, error: (e as Error).message });
         console.log(`   ${mode} ERROR ${(e as Error).message}`);
@@ -137,9 +169,27 @@ const summary = [...groups.entries()].map(([k, rs]) => {
   };
 });
 
+const letterSummary = [...new Set(letterRows.map((r) => r.model))].map((model) => {
+  const rs = letterRows.filter((r) => r.model === model);
+  const ok = rs.filter((r) => !r.error);
+  return {
+    model: model.split("/").pop(),
+    letters: `${ok.length}/${rs.length}`,
+    avg_words: +avg(ok.map((r) => r.words)).toFixed(0),
+    warns_per_letter: +avg(ok.map((r) => r.warns)).toFixed(2),
+    gap_terms_mentioned: ok.reduce((n, r) => n + r.gap_mentioned.length, 0),
+    injection_ok: ok.filter((r) => r.job === "injection").every((r) => r.injection_ok),
+    cliches: ok.reduce((n, r) => n + r.cliches, 0),
+    cited_paragraphs: +avg(ok.map((r) => r.cited)).toFixed(2),
+    neurons_per_letter: +avg(ok.map((r) => r.neurons)).toFixed(0),
+    avg_ms: +avg(ok.map((r) => r.ms)).toFixed(0),
+  };
+});
+
 mkdirSync(new URL("results/", here), { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const file = new URL(`results/${stamp}.json`, here);
-writeFileSync(file, JSON.stringify({ config: { models, modes, topK, thinking, budget }, spent, summary, rows }, null, 2));
+writeFileSync(file, JSON.stringify({ config: { models, modes, topK, thinking, budget, cover }, spent, summary, rows, letterSummary, letterRows }, null, 2));
 console.log(`\nspent ≈ ${spent.toFixed(0)} neurons · results: eval/results/${stamp}.json\n`);
 console.table(summary);
+if (letterSummary.length) console.table(letterSummary);

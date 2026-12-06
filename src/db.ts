@@ -119,13 +119,14 @@ const rowToJob = (r: any): Job => ({
   requirements: j(r.requirements, []),
   status: r.status,
   notes: r.notes,
+  motivation: r.motivation ?? "",
   created_at: r.created_at,
 });
 
 export async function insertJob(db: D1Database, job: Job): Promise<void> {
   await db
-    .prepare("INSERT INTO jobs (id, company, title, url, posting, requirements, status, notes) VALUES (?,?,?,?,?,?,?,?)")
-    .bind(job.id, job.company, job.title, job.url, job.posting, JSON.stringify(job.requirements), job.status, job.notes)
+    .prepare("INSERT INTO jobs (id, company, title, url, posting, requirements, status, notes, motivation) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(job.id, job.company, job.title, job.url, job.posting, JSON.stringify(job.requirements), job.status, job.notes, job.motivation)
     .run();
 }
 
@@ -137,25 +138,62 @@ export async function getJob(db: D1Database, id: string): Promise<Job | null> {
 export async function listJobs(db: D1Database): Promise<(Omit<Job, "posting"> & { resumes: number })[]> {
   const { results } = await db
     .prepare(
-      `SELECT j.id, j.company, j.title, j.url, j.requirements, j.status, j.notes, j.created_at,
-       (SELECT COUNT(*) FROM resumes r WHERE r.job_id = j.id) AS resumes FROM jobs j ORDER BY j.created_at DESC`,
+      `SELECT j.id, j.company, j.title, j.url, j.requirements, j.status, j.notes, j.motivation, j.created_at,
+       (SELECT COUNT(*) FROM resumes r WHERE r.job_id = j.id) AS resumes,
+       (SELECT COUNT(*) FROM cover_letters c WHERE c.job_id = j.id) AS letters FROM jobs j ORDER BY j.created_at DESC`,
     )
     .all<any>();
-  return results.map((r) => ({ ...rowToJob({ ...r, posting: "" }), resumes: r.resumes }));
+  return results.map((r) => ({ ...rowToJob({ ...r, posting: "" }), resumes: r.resumes, letters: r.letters }));
 }
 
-export async function updateJob(db: D1Database, id: string, p: Partial<Pick<Job, "status" | "notes" | "company" | "title" | "url" | "requirements">>): Promise<void> {
+export async function updateJob(db: D1Database, id: string, p: Partial<Pick<Job, "status" | "notes" | "motivation" | "company" | "title" | "url" | "requirements">>): Promise<void> {
   const cur = await getJob(db, id);
   if (!cur) return;
   const n = { ...cur, ...p };
   await db
-    .prepare("UPDATE jobs SET company=?, title=?, url=?, requirements=?, status=?, notes=? WHERE id=?")
-    .bind(n.company, n.title, n.url, JSON.stringify(n.requirements), n.status, n.notes, id)
+    .prepare("UPDATE jobs SET company=?, title=?, url=?, requirements=?, status=?, notes=?, motivation=? WHERE id=?")
+    .bind(n.company, n.title, n.url, JSON.stringify(n.requirements), n.status, n.notes, n.motivation, id)
     .run();
 }
 
 export async function deleteJob(db: D1Database, id: string): Promise<void> {
-  await db.batch([db.prepare("DELETE FROM resumes WHERE job_id = ?").bind(id), db.prepare("DELETE FROM jobs WHERE id = ?").bind(id)]);
+  await db.batch([
+    db.prepare("DELETE FROM cover_letters WHERE job_id = ?").bind(id),
+    db.prepare("DELETE FROM resumes WHERE job_id = ?").bind(id),
+    db.prepare("DELETE FROM jobs WHERE id = ?").bind(id),
+  ]);
+}
+
+export interface LetterRow {
+  id: string;
+  job_id: string;
+  resume_id: string;
+  content: unknown;
+  flags: unknown;
+  model: string;
+  prompt_version: string;
+  usage: unknown;
+  created_at?: string;
+}
+
+export async function insertLetter(db: D1Database, r: LetterRow): Promise<void> {
+  await db
+    .prepare("INSERT INTO cover_letters (id, job_id, resume_id, content, flags, model, prompt_version, usage) VALUES (?,?,?,?,?,?,?,?)")
+    .bind(r.id, r.job_id, r.resume_id, JSON.stringify(r.content), JSON.stringify(r.flags), r.model, r.prompt_version, JSON.stringify(r.usage))
+    .run();
+}
+
+export async function getLetter(db: D1Database, id: string): Promise<LetterRow | null> {
+  const r = await db.prepare("SELECT * FROM cover_letters WHERE id = ?").bind(id).first<any>();
+  return r ? { ...r, content: j(r.content, {}), flags: j(r.flags, []), usage: j(r.usage, {}) } : null;
+}
+
+export async function listLetters(db: D1Database, jobId: string): Promise<Omit<LetterRow, "content">[]> {
+  const { results } = await db
+    .prepare("SELECT id, job_id, resume_id, flags, model, prompt_version, usage, created_at FROM cover_letters WHERE job_id = ? ORDER BY created_at DESC")
+    .bind(jobId)
+    .all<any>();
+  return results.map((r) => ({ ...r, flags: j(r.flags, []), usage: j(r.usage, {}) }));
 }
 
 export interface ResumeRow {

@@ -42,6 +42,17 @@ export const ExtractSchema = z.object({
 });
 export type ExtractResult = z.infer<typeof ExtractSchema>;
 
+// Field order matters: models write fields in schema order and sometimes stop early,
+// so the short fields come before the long paragraphs array.
+export const LetterSchema = z.object({
+  greeting: z.string().default("Dear Hiring Manager,"),
+  closing: z.string().default("Sincerely,"),
+  paragraphs: z
+    .array(z.object({ text: z.string(), source_ids: z.array(z.string()).default([]) }))
+    .min(1)
+    .max(6),
+});
+
 export const TailorSchema = z.object({
   summary: z.string(),
   sections: z.array(

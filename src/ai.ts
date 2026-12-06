@@ -53,12 +53,54 @@ export function parseJsonLoose(content: unknown): unknown {
   if (fence) s = fence[1].trim();
   try {
     return JSON.parse(s);
-  } catch {
+  } catch (first) {
     const a = s.indexOf("{");
+    if (a < 0) throw new AiError("model output is not JSON", content);
     const b = s.lastIndexOf("}");
-    if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1));
-    throw new AiError("model output is not JSON", content);
+    if (b > a) {
+      try {
+        return JSON.parse(s.slice(a, b + 1));
+      } catch {
+        /* fall through to repair */
+      }
+    }
+    // Models sometimes stop before the last fields/closers: close what is open.
+    const repaired = closeTruncatedJson(s.slice(a));
+    if (repaired) {
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        /* report the original error */
+      }
+    }
+    throw new AiError(`model output is not JSON: ${(first as Error).message}`, content);
   }
+}
+
+/** Close unterminated strings, arrays and objects at the end of a truncated JSON text. */
+export function closeTruncatedJson(s: string): string | null {
+  const stack: string[] = [];
+  let inStr = false;
+  let esc = false;
+  for (const ch of s) {
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === "{" || ch === "[") stack.push(ch);
+    else if (ch === "}" || ch === "]") {
+      if (stack.pop() !== (ch === "}" ? "{" : "[")) return null;
+    }
+  }
+  if (!stack.length && !inStr) return null;
+  let out = s.replace(/\s+$/, "");
+  if (inStr) out += '"';
+  out = out.replace(/,\s*$/, "");
+  while (stack.length) out += stack.pop() === "{" ? "}" : "]";
+  return out;
 }
 
 export function usageOf(res: unknown): Usage {
@@ -121,7 +163,7 @@ export async function chatJson<T>(run: RunFn, req: ChatRequest<T>): Promise<Chat
     messages.push({ role: "assistant", content: typeof content === "string" ? content : JSON.stringify(content) });
     messages.push({ role: "user", content: `That output was invalid (${lastErr}). Reply again with only JSON matching the schema.` });
   }
-  throw new AiError(`model output failed validation twice: ${lastErr}`);
+  throw new AiError(`model output failed validation twice: ${lastErr}`, messages.at(-2)?.content);
 }
 
 const EMBED_BATCH = 50;

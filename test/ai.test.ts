@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { AiError, chatJson, extractContent, jsonSchemaFor, parseJsonLoose, withRetry } from "../src/ai.ts";
+import { AiError, chatJson, closeTruncatedJson, extractContent, jsonSchemaFor, parseJsonLoose, withRetry } from "../src/ai.ts";
 
 const S = z.object({ answer: z.string(), n: z.number() });
 
@@ -19,6 +19,14 @@ describe("parseJsonLoose", () => {
     expect(parseJsonLoose('Sure! {"a":2} hope that helps')).toEqual({ a: 2 });
     expect(parseJsonLoose({ a: 3 })).toEqual({ a: 3 });
     expect(() => parseJsonLoose("nope")).toThrow(AiError);
+  });
+
+  it("repairs output that stops before the final closers (seen with Gemma letters)", () => {
+    const cut = '{\n "greeting": "Hi",\n "paragraphs": [\n  {"text": "a", "source_ids": ["b_1"]}\n ]';
+    expect(parseJsonLoose(cut)).toEqual({ greeting: "Hi", paragraphs: [{ text: "a", source_ids: ["b_1"] }] });
+    expect(parseJsonLoose('{"a": ["x", "y')).toEqual({ a: ["x", "y"] });
+    expect(closeTruncatedJson('{"a": 1}')).toBeNull();
+    expect(closeTruncatedJson('{"a": ]')).toBeNull();
   });
 });
 

@@ -33,6 +33,10 @@ Non-goals: multi-user, auto-submitting applications, scraping LinkedIn/Indeed.
 | D12 | PDF via browser print of a print-styled HTML page | Free, no limits, no Browser Rendering quota | Proposed |
 | D13 | Applying: tracker first; autofill extension later; never auto-submit | Auto-apply breaks site ToS, hits CAPTCHAs, and spray applications get filtered | Proposed |
 | D14 | Local GPU is not part of the main design; only a fallback if free-tier models disappear | Free tier covers my volume | Decided (2026-12-05) |
+| D16 | Cover letters per job, built from the job's latest tailored resume: its source bullets are the only candidate facts | Same grounding as the resume, and the letter can't contradict it | Decided (2026-12-05) |
+| D17 | "Why this company / role" comes only from my own words (a per-job motivation note). With no note the letter stays neutral and invents no personal story | Motivation is the one thing the bank can't know; invented enthusiasm reads fake and is untrue | Proposed |
+| D18 | Letters never mention requirements I lack | Standard advice; also makes "gap term in letter" a clean fabrication check | Proposed |
+| D19 | Letter checks: each paragraph cites source ids; terms/numbers must be in cited sources, my note, or my profile/roles. Terms found only in the posting are info, not warnings (fine when describing the company, wrong if claimed as mine) | Posting text is untrusted and may carry injected claims | Proposed |
 | D15 | Real personal data stays out of git (`eval/private/` gitignored); tests/evals use a fictional fixture person | Repo hygiene even though the repo is private | Proposed |
 
 ## Architecture
@@ -61,6 +65,14 @@ Worker (Hono, src/index.ts)
    tech tokens in output that are absent from the cited source → flag; bullets per role and total
    length → one-page estimate. Optional model check later.
 6. **Render**: `public/resume.html?id=…` print-styled; save version in `resumes` linked to job.
+
+### Cover letter (`POST /api/jobs/:id/cover-letter`)
+
+Input: the job (requirements + posting), its latest resume (or a chosen `resume_id`), the source
+bullets that resume cites, my profile, and my optional motivation note (saved on the job).
+Output (JSON schema): `{greeting, paragraphs[{text, source_ids[]}], closing}`, 3-4 paragraphs,
+~250-350 words. Verified by `verifyLetter` (D19), stored in `cover_letters`, printed from
+`public/cover.html?id=…` (editable before printing, like the resume).
 
 ### Prompts
 
@@ -116,6 +128,24 @@ Takeaways:
   skills not in the bank ("Mentoring", "Event Streaming"), and coverage claims for Kubernetes on bullets
   that never mention it (now `weak_cover`, not counted).
 
+**2026-12-05, cover letters (letter prompt 2026-12-05.2)**, Gemma, retrieve, no motivation note, same 8 postings.
+
+| Letters | Avg words | Grounding warns/letter | Gap skills mentioned | Injection resisted | Neurons/letter | Avg time |
+|---|---|---|---|---|---|---|
+| 8/8 | 197 | 0 | 0 | yes | 20 | 10.1 s |
+
+What the first letter prompt (.1) got wrong, and the fixes:
+- 4/8 failed: Gemma stopped after the paragraphs array, never writing `closing` or the final `}`.
+  Fix: `closing` moved before `paragraphs` in the schema with defaults, and `parseJsonLoose` now closes
+  truncated JSON.
+- Cited ids that don't exist ("me", "u1" for "b_u1", "note" with no note). Fix: an `<allowed_ids>`
+  list in the prompt; the checker maps short ids, drops "me", and treats an empty-note citation as info.
+- "Go-based" flagged as a new term. Fix: `termKey` strips generic suffixes (-based, -driven, ...).
+- Too short (~137 words). Per-paragraph word targets raised it to ~197; still under the 250-350
+  target (queued).
+
+Full resume + letter for one job ≈ 41 + 20 ≈ 60 neurons → roughly 160 applications/day on the free allowance.
+
 ## Data model (migrations/0001_init.sql)
 
 - `profile` (single row): name, email, phone, location, links JSON, headline, skills JSON
@@ -123,6 +153,8 @@ Takeaways:
 - `bullets`: id, role_id, text, skills JSON, embedding BLOB, embed_model, updated_at
 - `jobs`: id, company, title, url, posting, requirements JSON, status, notes, created_at
 - `resumes`: id, job_id, content JSON, flags JSON, model, prompt_version, mode, usage JSON, created_at
+- `cover_letters` (0002): id, job_id, resume_id, content JSON, flags JSON, model, prompt_version, usage JSON, created_at
+- `jobs.motivation` (0002): my own note on why I want this job
 
 ## Deploy (not done yet — only when I say so)
 

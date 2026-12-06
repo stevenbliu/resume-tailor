@@ -6,7 +6,10 @@
 - Eval: grow to 10+ postings and finish gpt-oss run incl. injection job — done when all 3 models have 8/8 runs
 - Summary often echoes posting phrasing ("5+ years"); tighten prompt — done when summary_* warns ≈ 0 in eval
 - Job tracker statuses + notes UI polish — done when I can see all applications by status
-- Cover letter + "why us?" answer drafts per job — done when grounded drafts save with the job
+- Cover letters run ~200 words vs 250-350 target; tune prompt — done when eval avg_words ≥ 250 with 0 warns
+- Eval letters with a motivation note — done when note-based paragraphs show 0 warns across 8 jobs
+- "Why us?" / short application-question drafts per job (reuse letter grounding) — done when answers save with the job
+- Save edits made on the resume/letter print pages — done when reopening shows my edits
 - Deploy behind Cloudflare Access — done when reachable only by me (wait for go-ahead)
 - AI Gateway in front of Workers AI (cache extraction, logs) — done when neurons per step visible
 - Job discovery from Greenhouse/Lever/Ashby board APIs — done when watched companies list new postings

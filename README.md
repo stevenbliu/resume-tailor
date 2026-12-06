@@ -18,6 +18,8 @@ Workers AI calls always go to Cloudflare (they use your daily free allowance, ~1
 2. **Experience**: fix anything by hand; profile skills list lives here.
 3. **Jobs**: paste a posting → "Read posting" → "Tailor resume" → print to PDF from the resume page.
    Check the "Gaps" and "Check these" panel before sending.
+4. **Cover letter**: on the job, optionally write why you want it (your words are the only source for
+   "why you"), then "Write cover letter". It uses the newest resume's bullets.
 
 ## Test
 
@@ -34,6 +36,7 @@ in a separate local database, so your real data is never touched.
 ```sh
 npm run dev:eval       # terminal 1: eval server on :8788
 node --experimental-strip-types eval/run.ts --models gemma,glm,gptoss --modes retrieve,full --budget 4000
+node --experimental-strip-types eval/run.ts --models gemma --modes retrieve --cover   # + cover letters
 ```
 
 Results go to `eval/results/` (gitignored) plus a summary table.

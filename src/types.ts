@@ -47,6 +47,8 @@ export interface Job {
   requirements: Requirement[];
   status: string;
   notes: string;
+  /** My own words on why I want this job; the only source for "why you" in cover letters. */
+  motivation: string;
   created_at?: string;
 }
 
@@ -61,6 +63,12 @@ export interface TailoredResume {
   sections: { role_id: string; bullets: TailoredBullet[] }[];
   skills: string[];
   gaps: { requirement_id: string; reason: string }[];
+}
+
+export interface CoverLetter {
+  greeting: string;
+  paragraphs: { text: string; source_ids: string[] }[];
+  closing: string;
 }
 
 export interface Flag {

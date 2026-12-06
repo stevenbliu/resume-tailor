@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { AiError, workersAi, type AiClient } from "./ai.ts";
 import { CHAT_MODELS, DEFAULT_CONFIG, resolveConfig, type RunConfig } from "./config.ts";
 import * as db from "./db.ts";
-import { bulletEmbedText, extractRequirements, splitImport, tailor } from "./pipeline.ts";
+import { bulletEmbedText, extractRequirements, splitImport, tailor, writeCoverLetter } from "./pipeline.ts";
 import type { Bullet, Role, RoleKind } from "./types.ts";
 
 type Env = { DB: D1Database; AI: Ai; ASSETS: Fetcher };
@@ -15,7 +15,10 @@ app.use("/api/*", async (c, next) => {
 });
 
 app.onError((err, c) => {
-  if (err instanceof AiError) return c.json({ error: err.message }, 502);
+  if (err instanceof AiError) {
+    if (err.raw) console.error("model raw output:", String(err.raw).slice(0, 3000));
+    return c.json({ error: err.message }, 502);
+  }
   console.error(err);
   return c.json({ error: (err as Error).message ?? "internal error" }, 500);
 });
@@ -159,6 +162,7 @@ app.post("/api/jobs", async (c) => {
     requirements: data.requirements,
     status: "saved",
     notes: "",
+    motivation: "",
   };
   await db.insertJob(c.env.DB, job);
   return c.json({ job, usage });
@@ -167,13 +171,14 @@ app.post("/api/jobs", async (c) => {
 app.get("/api/jobs/:id", async (c) => {
   const job = await db.getJob(c.env.DB, c.req.param("id"));
   if (!job) return c.json({ error: "not found" }, 404);
-  return c.json({ job, resumes: await db.listResumes(c.env.DB, job.id) });
+  const [resumes, letters] = await Promise.all([db.listResumes(c.env.DB, job.id), db.listLetters(c.env.DB, job.id)]);
+  return c.json({ job, resumes, letters });
 });
 
 app.patch("/api/jobs/:id", async (c) => {
   const b = await c.req.json<any>();
   const p: Record<string, unknown> = {};
-  for (const k of ["status", "notes", "company", "title", "url"] as const) if (typeof b[k] === "string") p[k] = str(b[k], 5000);
+  for (const k of ["status", "notes", "motivation", "company", "title", "url"] as const) if (typeof b[k] === "string") p[k] = str(b[k], 5000);
   await db.updateJob(c.env.DB, c.req.param("id"), p);
   return c.json({ ok: true });
 });
@@ -203,6 +208,48 @@ app.post("/api/jobs/:id/tailor", async (c) => {
     usage: { ...out.usage, stats: out.stats, candidates: out.candidates.length },
   });
   return c.json({ id, ...out });
+});
+
+/** Cover letter from the job's latest (or chosen) resume; its source bullets are the only facts. */
+app.post("/api/jobs/:id/cover-letter", async (c) => {
+  const job = await db.getJob(c.env.DB, c.req.param("id"));
+  if (!job) return c.json({ error: "not found" }, 404);
+  const b = await c.req.json<any>().catch(() => ({}));
+  if (typeof b?.motivation === "string") {
+    job.motivation = str(b.motivation, 3000);
+    await db.updateJob(c.env.DB, job.id, { motivation: job.motivation });
+  }
+  const resumeId = typeof b?.resume_id === "string" ? b.resume_id : (await db.listResumes(c.env.DB, job.id))[0]?.id;
+  const resume = resumeId ? await db.getResume(c.env.DB, resumeId) : null;
+  if (!resume || resume.job_id !== job.id) return c.json({ error: "tailor a resume for this job first" }, 400);
+  const ids = new Set(((resume.content as any).sections ?? []).flatMap((s: any) => s.bullets.map((x: any) => x.source_id)));
+  const [profile, roles, bullets] = await Promise.all([db.getProfile(c.env.DB), db.listRoles(c.env.DB), db.listBullets(c.env.DB, false)]);
+  const sources = bullets.filter((x) => ids.has(x.id));
+  if (!sources.length) return c.json({ error: "that resume has no bullets to draw on" }, 400);
+  const out = await writeCoverLetter(
+    c.get("ai"),
+    { profile, roles, sources, requirements: job.requirements, posting: job.posting, company: job.company, title: job.title, motivation: job.motivation },
+    resolveConfig(b?.config),
+  );
+  const id = db.newId("cl");
+  await db.insertLetter(c.env.DB, {
+    id,
+    job_id: job.id,
+    resume_id: resume.id,
+    content: out.letter,
+    flags: out.flags,
+    model: out.model,
+    prompt_version: out.prompt_version,
+    usage: { ...out.usage, stats: out.stats },
+  });
+  return c.json({ id, ...out });
+});
+
+app.get("/api/cover-letters/:id", async (c) => {
+  const l = await db.getLetter(c.env.DB, c.req.param("id"));
+  if (!l) return c.json({ error: "not found" }, 404);
+  const [profile, job] = await Promise.all([db.getProfile(c.env.DB), db.getJob(c.env.DB, l.job_id)]);
+  return c.json({ letter: l, profile, job: job && { id: job.id, company: job.company, title: job.title } });
 });
 
 app.get("/api/resumes/:id", async (c) => {
