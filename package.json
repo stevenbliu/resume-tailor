@@ -11,7 +11,8 @@
     "dev:eval": "wrangler d1 migrations apply DB --local --persist-to .wrangler/eval && wrangler dev --port 8788 --persist-to .wrangler/eval",
     "eval": "node --experimental-strip-types eval/run.ts",
     "cf-typegen": "wrangler types",
-    "e2e": "node --experimental-strip-types e2e/ui.ts"
+    "e2e": "node --experimental-strip-types e2e/ui.ts",
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "hono": "^4.13.16",

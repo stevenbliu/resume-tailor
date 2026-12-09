@@ -1,0 +1,1072 @@
+{
+  "profile": {
+    "name": "Steven Liu",
+    "email": "steventheliu@gmail.com",
+    "phone": "",
+    "location": "San Francisco, CA",
+    "headline": "Software Engineer",
+    "links": [],
+    "skills": [
+      "Python",
+      "CSS",
+      "HTML",
+      "JavaScript",
+      "TypeScript",
+      "SQL",
+      "C++",
+      "Java",
+      "MATLAB",
+      "R",
+      "Go",
+      "Flask",
+      "Django",
+      "React",
+      "FastAPI",
+      "Gin",
+      "TailwindCSS",
+      "ShadCN",
+      "Pandas",
+      "NumPy",
+      "SciPy",
+      "Scikit-Learn",
+      "TensorFlow",
+      "PyTorch",
+      "Spark",
+      "Dask",
+      "Hadoop",
+      "Matplotlib",
+      "Docker",
+      "Kubernetes",
+      "Airflow",
+      "Grafana",
+      "Prometheus",
+      "PostgreSQL",
+      "MongoDB",
+      "Cassandra",
+      "ElasticSearch",
+      "Redis",
+      "Kafka",
+      "Cypress",
+      "Selenium",
+      "Postman",
+      "GitLab CI",
+      "PyTest",
+      "JUnit",
+      "Coverage",
+      "UnitTest",
+      "Locust",
+      "AWS",
+      "S3",
+      "EC2",
+      "Elastic Beanstalk",
+      "RDS",
+      "Lambda",
+      "CloudFront",
+      "Render",
+      "Vercel",
+      "Supabase",
+      "Git",
+      "GitHub",
+      "GitLab",
+      "BeautifulSoup",
+      "Tkinter",
+      "Apache NiFi",
+      "Agile"
+    ]
+  },
+  "roles": [
+    {
+      "id": "r_leidos",
+      "kind": "job",
+      "title": "Software Engineer",
+      "org": "Leidos",
+      "location": "Virginia, WA (Remote)",
+      "start": "2026-01",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_leidos_1",
+          "text": "Identified core workflow friction points and led the end-to-end design and implementation of optimized interface features; accelerated task completion, driving an 80% adoption rate and cutting redundant page navigations by 60%",
+          "skills": []
+        },
+        {
+          "id": "b_leidos_2",
+          "text": "Designed an Apache NiFi data ingestion and transformation layer that bypassed rigid release-cut constraints, accelerating feature updates and allowing developers to deliver user-facing data adjustments in real time",
+          "skills": [
+            "Apache NiFi"
+          ]
+        },
+        {
+          "id": "b_leidos_3",
+          "text": "Drove cross-functional alignment in a high-velocity Agile environment, coordinating sprint cycles across product, QA, and backend engineering to ensure on-time feature delivery",
+          "skills": [
+            "Agile"
+          ]
+        },
+        {
+          "id": "b_leidos_4",
+          "text": "Mentored 4 junior engineers on tech-stack standards and workflows (database migrations, ticket reviews, writing reviewable changes, debugging the system), improving code quality and sprint delivery velocity",
+          "skills": []
+        },
+        {
+          "id": "b_leidos_5",
+          "text": "Introduced version control for Apache NiFi flows with NiFi Registry and Git, turning changes that could only be verified by testing into reviewable diffs and significantly shortening code review",
+          "skills": [
+            "Apache NiFi",
+            "NiFi Registry",
+            "Git"
+          ]
+        },
+        {
+          "id": "b_leidos_6",
+          "text": "Built a data ingestion and transformation pipeline and service integrating third-party APIs, launching a feature that lets users submit a new type of data (~5,000 records/day)",
+          "skills": []
+        },
+        {
+          "id": "b_leidos_7",
+          "text": "Designed batching for a legacy .NET Framework (C#) service that lacked it, eliminating recurring queue backups",
+          "skills": [
+            ".NET Framework",
+            "C#"
+          ]
+        },
+        {
+          "id": "b_leidos_8",
+          "text": "Defined design standards and requirements in Jira with cross-functional teams, scoping work so managers no longer had to oversee every step of a task",
+          "skills": [
+            "Jira"
+          ]
+        },
+        {
+          "id": "b_leidos_9",
+          "text": "Built a self-hosted, AI-assisted internal tool that replaced existing testing software, adopted by 20 testers",
+          "skills": [
+            "AI tools"
+          ]
+        },
+        {
+          "id": "b_leidos_10",
+          "text": "Built plugins and skills for AI coding tools, used by all ~50 developers",
+          "skills": [
+            "AI tools"
+          ]
+        },
+        {
+          "id": "b_leidos_11",
+          "text": "Fixed lookups that matched on four separate keys instead of a composite key in a legacy .NET (C#) service",
+          "skills": [
+            ".NET Framework",
+            "C#"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_aimdyn",
+      "kind": "job",
+      "title": "Software Engineer",
+      "org": "AIMdyn",
+      "location": "Santa Barbara, CA (Remote)",
+      "start": "2022-04",
+      "end": "2024-08",
+      "bullets": [
+        {
+          "id": "b_aimdyn_1",
+          "text": "Designed and developed a modular, reusable simulation platform used by ~10 researchers across teams to run experiments, generate datasets and visualizations, and test model-driven decision systems",
+          "skills": [
+            "Python"
+          ]
+        },
+        {
+          "id": "b_aimdyn_2",
+          "text": "Architected and developed a flexible event-driven simulation framework in Python to model naval ship behavior, enabling synthetic data generation and model experimentation",
+          "skills": [
+            "Python"
+          ]
+        },
+        {
+          "id": "b_aimdyn_3",
+          "text": "Designed a modular simulation architecture supporting reproducibility, maintainability, and future integration with FastAPI and React microservices",
+          "skills": [
+            "FastAPI",
+            "React"
+          ]
+        },
+        {
+          "id": "b_aimdyn_4",
+          "text": "Implemented asynchronous and parallel event scheduling with worker threads, per-entity locks, and deterministic ordering, improving performance through scalability and concurrency",
+          "skills": [
+            "Python"
+          ]
+        },
+        {
+          "id": "b_aimdyn_5",
+          "text": "Built robust persistence and replay systems using Parquet, checkpoint metadata, and crash-safe recovery for deterministic simulation replays",
+          "skills": [
+            "Parquet"
+          ]
+        },
+        {
+          "id": "b_aimdyn_6",
+          "text": "Developed a responsive local UI to configure, visualize, manage, and run simulations",
+          "skills": []
+        },
+        {
+          "id": "b_aimdyn_7",
+          "text": "Optimized data pipelines for simulation pre- and post-processing with Pandas, Spark, and NumPy",
+          "skills": [
+            "Pandas",
+            "Spark",
+            "NumPy"
+          ]
+        },
+        {
+          "id": "b_aimdyn_9",
+          "text": "Refactored a large legacy MATLAB codebase into a modular Python library, significantly improving maintainability, extensibility, and test coverage",
+          "skills": [
+            "MATLAB",
+            "Python"
+          ]
+        },
+        {
+          "id": "b_aimdyn_10",
+          "text": "Designed and optimized data preprocessing pipelines using Pandas, NumPy, Spark, and SQL, integrating them into production workflows for reliable data delivery",
+          "skills": [
+            "Pandas",
+            "NumPy",
+            "Spark",
+            "SQL"
+          ]
+        },
+        {
+          "id": "b_aimdyn_11",
+          "text": "Implemented reproducible and portable environments with Docker, dependency management, and GitHub-based CI/CD practices",
+          "skills": [
+            "Docker",
+            "GitHub",
+            "CI/CD"
+          ]
+        },
+        {
+          "id": "b_aimdyn_12",
+          "text": "Improved code reliability and team productivity on a 12-engineer team through GitLab code reviews, merge requests, and close cross-functional collaboration",
+          "skills": [
+            "GitLab"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_ucsd",
+      "kind": "education",
+      "title": "B.S. Data Science",
+      "org": "University of California, San Diego",
+      "location": "",
+      "start": "2018-09",
+      "end": "2021-06",
+      "bullets": [
+        {
+          "id": "b_ucsd_1",
+          "text": "GPA 3.6/4.0",
+          "skills": []
+        },
+        {
+          "id": "b_ucsd_2",
+          "text": "Coursework: Data Structures & Algorithms (recursion, higher-order functions, OOP, time complexity, data types)",
+          "skills": []
+        },
+        {
+          "id": "b_ucsd_3",
+          "text": "Coursework: Application of Data Science (A/B testing, statistical inference, ML algorithms, web scraping)",
+          "skills": [
+            "A/B testing",
+            "Web Scraping"
+          ]
+        },
+        {
+          "id": "b_ucsd_4",
+          "text": "Coursework: Database Management (relational databases, schema design, SQL, query optimization)",
+          "skills": [
+            "SQL"
+          ]
+        },
+        {
+          "id": "b_ucsd_5",
+          "text": "Coursework: Scalable Analytics Systems (big data, memory hierarchy, distributed systems, ETL, model deployment)",
+          "skills": [
+            "ETL"
+          ]
+        },
+        {
+          "id": "b_ucsd_6",
+          "text": "Coursework: Modeling & Machine Learning (deep learning, NLP, robotics, model selection, evaluation metrics)",
+          "skills": [
+            "Deep Learning",
+            "NLP"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_awscert",
+      "kind": "other",
+      "title": "AWS Certified Cloud Practitioner",
+      "org": "Amazon Web Services",
+      "location": "",
+      "start": "2024-11",
+      "end": "2024-11",
+      "bullets": [
+        {
+          "id": "b_awscert_1",
+          "text": "Earned the AWS Certified Cloud Practitioner certification",
+          "skills": [
+            "AWS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_udemy",
+      "kind": "project",
+      "title": "Udemy Course: Educational Content on Docker and Kubernetes",
+      "org": "",
+      "location": "",
+      "start": "2025-04",
+      "end": "2025-12",
+      "bullets": [
+        {
+          "id": "b_udemy_1",
+          "text": "Collaborated with the course creator to design and deliver content for a course focused on Docker and Kubernetes",
+          "skills": [
+            "Docker",
+            "Kubernetes"
+          ]
+        },
+        {
+          "id": "b_udemy_2",
+          "text": "Developed demo applications and capstone projects to illustrate real-world containerization and orchestration workflows",
+          "skills": [
+            "Python",
+            "Flask",
+            "Docker",
+            "Kubernetes"
+          ]
+        },
+        {
+          "id": "b_udemy_3",
+          "text": "Produced tutorials and hands-on labs demonstrating Docker image creation, container management, and Kubernetes deployment best practices",
+          "skills": [
+            "Docker",
+            "Kubernetes"
+          ]
+        },
+        {
+          "id": "b_udemy_4",
+          "text": "The course is endorsed by Docker, rated 4.5/5 with 6,000+ reviews and 26,000+ learners",
+          "skills": [
+            "Docker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_catan",
+      "kind": "project",
+      "title": "Catan: Online Multiplayer Board Game",
+      "org": "",
+      "location": "",
+      "start": "2024-11",
+      "end": "2026-11",
+      "bullets": [
+        {
+          "id": "b_catan_1",
+          "text": "Built an online multiplayer Catan-style board game with a server-side Python rules engine: board generation, setup, dice, robber, building, ports, trading, development cards, awards and winning",
+          "skills": [
+            "Python",
+            "FastAPI"
+          ]
+        },
+        {
+          "id": "b_catan_2",
+          "text": "Sent each player only what they may see (stolen resources, bought cards) over Socket.IO namespaces, with spectators, rejoin and removal of absent players",
+          "skills": [
+            "Socket.IO",
+            "WebSockets",
+            "Python"
+          ]
+        },
+        {
+          "id": "b_catan_3",
+          "text": "Built a lobby with live game list, private tables, rematch, table and lobby chat, and solo play against bots",
+          "skills": [
+            "React",
+            "Redux",
+            "Python"
+          ]
+        },
+        {
+          "id": "b_catan_4",
+          "text": "Rendered a 3D island with an animated sea, modelled terrain and pieces, all drawn in code, with animated dice payouts and sounds synthesised in code",
+          "skills": [
+            "Three.js",
+            "React"
+          ]
+        },
+        {
+          "id": "b_catan_5",
+          "text": "Secured sessions with signed JWTs, taking socket identity only from the token, and added backend tests for the engine, auth, API and sockets",
+          "skills": [
+            "JWT",
+            "PyTest"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_wildlife",
+      "kind": "project",
+      "title": "Wildlife Tracker: Geospatial & Time-Series System for Monitoring",
+      "org": "",
+      "location": "",
+      "start": "2025-05",
+      "end": "2025-08",
+      "bullets": [
+        {
+          "id": "b_wildlife_1",
+          "text": "Developed a full-stack system to track wildlife herds and families over time and geography",
+          "skills": [
+            "FastAPI",
+            "React",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_wildlife_2",
+          "text": "Modeled animal populations with nested relationships and enabled spatial and time-series analytics",
+          "skills": [
+            "SQLAlchemy"
+          ]
+        },
+        {
+          "id": "b_wildlife_3",
+          "text": "Built RESTful APIs with FastAPI and PostGIS to answer complex queries",
+          "skills": [
+            "FastAPI",
+            "PostGIS",
+            "REST APIs"
+          ]
+        },
+        {
+          "id": "b_wildlife_4",
+          "text": "Stored tracking data using TimescaleDB for time-series efficiency; supported geospatial filtering and joins",
+          "skills": [
+            "TimescaleDB",
+            "PostgreSQL"
+          ]
+        },
+        {
+          "id": "b_wildlife_5",
+          "text": "Created an interactive map UI (React + Leaflet.js) to visualize tracks, events, and metrics with real-time filtering",
+          "skills": [
+            "React",
+            "Leaflet.js",
+            "Vite",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_wildlife_6",
+          "text": "Containerized frontend, backend, and database for local orchestration with Docker Compose",
+          "skills": [
+            "Docker",
+            "Docker Compose"
+          ]
+        },
+        {
+          "id": "b_wildlife_7",
+          "text": "Simulated load and verified API performance under stress using Locust",
+          "skills": [
+            "Locust"
+          ]
+        },
+        {
+          "id": "b_wildlife_8",
+          "text": "Implemented a Kafka consumer architecture supporting both batch and single-message processing",
+          "skills": [
+            "Kafka"
+          ]
+        },
+        {
+          "id": "b_wildlife_9",
+          "text": "Built a Dead Letter Queue (DLQ) for isolating and inspecting malformed or failing messages",
+          "skills": [
+            "Kafka"
+          ]
+        },
+        {
+          "id": "b_wildlife_10",
+          "text": "Integrated Redis to cache recent wildlife metrics and spatial summaries, improving API performance and minimizing expensive DB queries for frequently requested data",
+          "skills": [
+            "Redis"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_lol",
+      "kind": "project",
+      "title": "League of Legends Jungler Pathing Predictor: ML + Computer Vision",
+      "org": "",
+      "location": "",
+      "start": "2025-06",
+      "end": "2025-06",
+      "bullets": [
+        {
+          "id": "b_lol_1",
+          "text": "Built a predictive system to model enemy jungler movement using historical match data and in-game visual capture",
+          "skills": [
+            "Python"
+          ]
+        },
+        {
+          "id": "b_lol_2",
+          "text": "Implemented an LSTM-based sequence model in PyTorch to learn spatial-temporal patterns from engineered game state data",
+          "skills": [
+            "PyTorch",
+            "LSTM"
+          ]
+        },
+        {
+          "id": "b_lol_3",
+          "text": "Developed a historical sequence generator with timestamped input windows; trained and evaluated on 3000+ matches",
+          "skills": [
+            "Python"
+          ]
+        },
+        {
+          "id": "b_lol_4",
+          "text": "Created a PyQT overlay and Tesseract-OCR pipeline to extract real-time creep score (CS) from in-game screen regions",
+          "skills": [
+            "PyQT",
+            "PyTesseract",
+            "OCR"
+          ]
+        },
+        {
+          "id": "b_lol_5",
+          "text": "Built a resumable ETL pipeline using Riot API data with deduplication, preprocessing, and feature engineering",
+          "skills": [
+            "ETL",
+            "Riot API",
+            "Pandas"
+          ]
+        },
+        {
+          "id": "b_lol_6",
+          "text": "Benchmarked the LSTM against baseline regressors; visualized errors and model drift using residuals and scatter plots",
+          "skills": [
+            "Scikit-Learn",
+            "MLflow"
+          ]
+        },
+        {
+          "id": "b_lol_7",
+          "text": "Performed EDA and preprocessing to clean raw Riot API data; normalized features and filtered leakage-prone columns",
+          "skills": [
+            "Pandas",
+            "NumPy"
+          ]
+        },
+        {
+          "id": "b_lol_8",
+          "text": "Ongoing work includes replay parsing for higher-granularity labels and potential transformer-based models",
+          "skills": []
+        }
+      ]
+    },
+    {
+      "id": "r_foodlens",
+      "kind": "project",
+      "title": "FoodLens: Food Recognition & Nutrition App",
+      "org": "",
+      "location": "",
+      "start": "2025-01",
+      "end": "2025-04",
+      "bullets": [
+        {
+          "id": "b_foodlens_1",
+          "text": "Built a scalable web platform to identify foods from images and return nutritional data using third-party ML APIs",
+          "skills": [
+            "Django",
+            "React"
+          ]
+        },
+        {
+          "id": "b_foodlens_2",
+          "text": "Developed secure, rate-limited APIs with Django REST; integrated Golang services for optimized data retrieval",
+          "skills": [
+            "Django REST",
+            "Go"
+          ]
+        },
+        {
+          "id": "b_foodlens_3",
+          "text": "Implemented JWT authentication, IAM-based access control, XSS/CSRF protection, and SNS notifications",
+          "skills": [
+            "JWT",
+            "AWS IAM",
+            "AWS SNS"
+          ]
+        },
+        {
+          "id": "b_foodlens_4",
+          "text": "Used Celery and Redis for background task processing such as image classification and nutrition lookup",
+          "skills": [
+            "Celery",
+            "Redis"
+          ]
+        },
+        {
+          "id": "b_foodlens_5",
+          "text": "Deployed with Docker and Kubernetes; monitored health via Prometheus and Grafana; enabled PostgreSQL read replication",
+          "skills": [
+            "Docker",
+            "Kubernetes",
+            "Prometheus",
+            "Grafana",
+            "PostgreSQL"
+          ]
+        },
+        {
+          "id": "b_foodlens_6",
+          "text": "Set up CI/CD with GitHub Actions, pre-commit hooks (linting, formatting), and automated shell scripts",
+          "skills": [
+            "GitHub Actions",
+            "CI/CD"
+          ]
+        },
+        {
+          "id": "b_foodlens_7",
+          "text": "Achieved 30-40% improvement in API response times through caching and database tuning",
+          "skills": [
+            "Redis",
+            "PostgreSQL"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_resumebot",
+      "kind": "project",
+      "title": "Resume Chatbot: RAG-Powered LLM for Personalized Resumes",
+      "org": "",
+      "location": "",
+      "start": "2025-07",
+      "end": "2025-10",
+      "bullets": [
+        {
+          "id": "b_resumebot_1",
+          "text": "Built an interactive chatbot that accurately answers questions about resumes using Retrieval-Augmented Generation (RAG)",
+          "skills": [
+            "RAG",
+            "Python"
+          ]
+        },
+        {
+          "id": "b_resumebot_2",
+          "text": "Ingested and structured resume PDFs using LangChain document loaders and custom section labeling logic",
+          "skills": [
+            "LangChain"
+          ]
+        },
+        {
+          "id": "b_resumebot_3",
+          "text": "Split and embedded documents with bge-small-en-v1.5 (HuggingFace) and stored them in a FAISS vector database",
+          "skills": [
+            "HuggingFace",
+            "FAISS"
+          ]
+        },
+        {
+          "id": "b_resumebot_4",
+          "text": "Designed a strict QA prompt and integrated with Ollama via an OpenAI-compatible API using Mistral models",
+          "skills": [
+            "Ollama",
+            "Mistral",
+            "LLM"
+          ]
+        },
+        {
+          "id": "b_resumebot_5",
+          "text": "Enabled contextual question answering with section-aware retrieval, metadata tagging, and retry logic with test validation",
+          "skills": [
+            "RAG"
+          ]
+        },
+        {
+          "id": "b_resumebot_6",
+          "text": "Developed an automated test harness with 20+ QA test cases and retries to ensure reliable, consistent answers",
+          "skills": [
+            "PyTest"
+          ]
+        },
+        {
+          "id": "b_resumebot_7",
+          "text": "Saved and reused vector stores for faster startup and optimized real-time response time with similarity search",
+          "skills": [
+            "FAISS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_txpipeline",
+      "kind": "project",
+      "title": "Transaction Data Pipeline",
+      "org": "",
+      "location": "",
+      "start": "",
+      "end": "",
+      "bullets": [
+        {
+          "id": "b_txpipeline_1",
+          "text": "Built a hybrid batch/streaming data pipeline using Apache Spark, Kafka, and Airflow; stored processed data in PostgreSQL and MongoDB with real-time CDC-based syncing",
+          "skills": [
+            "Spark",
+            "Kafka",
+            "Airflow",
+            "PostgreSQL",
+            "MongoDB",
+            "CDC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_tickets",
+      "kind": "project",
+      "title": "Event Ticket Manager",
+      "org": "",
+      "location": "",
+      "start": "",
+      "end": "",
+      "bullets": [
+        {
+          "id": "b_tickets_1",
+          "text": "Designed a microservices-based event booking platform using Redis, Kafka, and ElasticSearch; prevented overbooking with optimistic locking and updated ticket availability in real time",
+          "skills": [
+            "Redis",
+            "Kafka",
+            "ElasticSearch",
+            "Microservices"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_climate",
+      "kind": "project",
+      "title": "Real-Time Climate Monitoring System",
+      "org": "",
+      "location": "",
+      "start": "",
+      "end": "",
+      "bullets": [
+        {
+          "id": "b_climate_1",
+          "text": "Used ESP32 to collect sensor data; stored over 1M records in PostgreSQL and visualized metrics via a JavaScript map dashboard",
+          "skills": [
+            "ESP32",
+            "PostgreSQL",
+            "JavaScript"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_nba",
+      "kind": "project",
+      "title": "NBA Team Seed Classification",
+      "org": "",
+      "location": "",
+      "start": "",
+      "end": "",
+      "bullets": [
+        {
+          "id": "b_nba_1",
+          "text": "Trained GraphSAGE (88% accuracy), GCN, GCN-LPA, and Logistic Regression models to predict NBA playoff rankings; deployed models in Docker containers",
+          "skills": [
+            "GraphSAGE",
+            "GCN",
+            "Docker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_payments",
+      "kind": "project",
+      "title": "Payment Gateway Microservice",
+      "org": "",
+      "location": "",
+      "start": "",
+      "end": "",
+      "bullets": [
+        {
+          "id": "b_payments_1",
+          "text": "Built a TypeScript/Node.js backend to process transactions through multiple third-party APIs using PostgreSQL for persistence",
+          "skills": [
+            "TypeScript",
+            "Node.js",
+            "PostgreSQL"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_riftstats",
+      "kind": "project",
+      "title": "Rift Stats: League of Legends Stats Site",
+      "org": "",
+      "location": "",
+      "start": "2026-11",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_rift_1",
+          "text": "Built and launched an ad-free League of Legends stats site (tier list, champion pages with builds, runes, matchups and jungle clear times, player lookup) at rift-stats.stevenbliu.workers.dev, running entirely on Cloudflare's free tier",
+          "skills": [
+            "TypeScript",
+            "Cloudflare Workers",
+            "D1",
+            "Durable Objects"
+          ]
+        },
+        {
+          "id": "b_rift_7",
+          "text": "Aggregated 154,000+ ranked matches from 41,000+ players across 6 servers into live champion statistics",
+          "skills": [
+            "Data Pipelines",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_rift_2",
+          "text": "Built a crawler in a Durable Object that walks Master+ ladders on 6 servers and aggregates ranked matches in memory within Riot API rate limits (up to 160 calls/minute across regions, Retry-After backoff)",
+          "skills": [
+            "Durable Objects",
+            "Riot API",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_rift_3",
+          "text": "Cut champion storage from 12.4 MB to 1.9 MB by packing each champion into one gzip-compressed row per patch with every server and rank, keeping per-server and per-rank filtering",
+          "skills": [
+            "D1",
+            "SQLite",
+            "gzip"
+          ]
+        },
+        {
+          "id": "b_rift_4",
+          "text": "Batched D1 writes so a save costs one write per champion regardless of match count (about 9k of the free 100k daily row writes), with transactional saves that never double-count after a restart",
+          "skills": [
+            "D1",
+            "SQL"
+          ]
+        },
+        {
+          "id": "b_rift_5",
+          "text": "Derived item order, skill order and jungle clear times from match timelines, detecting first clears from level, jungle CS and combat events",
+          "skills": [
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_rift_6",
+          "text": "Set up deploy-on-push with Cloudflare Workers Builds (checks, D1 migrations, deploy) and tests that run the crawler against in-memory SQLite and a fake Riot API",
+          "skills": [
+            "CI/CD",
+            "Vitest",
+            "Cloudflare Workers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_lightfingers",
+      "kind": "project",
+      "title": "Light Fingers: Co-op Multiplayer Card Heist",
+      "org": "",
+      "location": "",
+      "start": "2026-12",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_lf_1",
+          "text": "Built a co-op browser card game for 1-4 players with a Three.js table and croupier, live at light-fingers.stevenbliu.workers.dev",
+          "skills": [
+            "TypeScript",
+            "Three.js"
+          ]
+        },
+        {
+          "id": "b_lf_2",
+          "text": "Wrote a deterministic, seeded TypeScript rules engine (50 ms ticks) where each seat only receives its own view, so hidden information never leaks to other clients",
+          "skills": [
+            "TypeScript",
+            "Game Engine"
+          ]
+        },
+        {
+          "id": "b_lf_3",
+          "text": "Ran the same game on two hosts: a Node WebSocket server and Cloudflare Workers + Durable Objects",
+          "skills": [
+            "Node.js",
+            "WebSockets",
+            "Durable Objects",
+            "Cloudflare Workers"
+          ]
+        },
+        {
+          "id": "b_lf_4",
+          "text": "Built bots that play full runs and used them to balance the game by simulation (e.g. 3-bot crews win about 25% of runs; boss levels cleared 47-60%)",
+          "skills": [
+            "Simulation",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_lf_5",
+          "text": "Tested rules, server protocol and the real page in headless Chrome with scripted moments and full bot-played runs, plus the Cloudflare host against a faked Durable Object runtime",
+          "skills": [
+            "Headless Chrome",
+            "Testing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_anatomy",
+      "kind": "project",
+      "title": "Anatomy Explorer: Interactive 3D Body",
+      "org": "",
+      "location": "",
+      "start": "2026-11",
+      "end": "2026-11",
+      "bullets": [
+        {
+          "id": "b_anat_1",
+          "text": "Built an interactive 3D human body app for pinpointing structures and symptoms, live on GitHub Pages; search covers 1,816 named structures (3,874 meshes)",
+          "skills": [
+            "React",
+            "TypeScript",
+            "Vite",
+            "Three.js",
+            "React Three Fiber"
+          ]
+        },
+        {
+          "id": "b_anat_2",
+          "text": "Streamed 9 anatomy layers on demand (bones and muscles first) and used three-mesh-bvh for fast picking, with a lighter render setting on touch and low-core devices",
+          "skills": [
+            "Three.js",
+            "three-mesh-bvh",
+            "Performance"
+          ]
+        },
+        {
+          "id": "b_anat_3",
+          "text": "Built drill-down navigation (body, area, zone) with camera fly-ins and symptom guides covering 100 causes across 44 guides with 204 animated self-tests and exercises",
+          "skills": [
+            "React Three Fiber",
+            "GSAP",
+            "Zustand"
+          ]
+        },
+        {
+          "id": "b_anat_4",
+          "text": "Wrote a plain-language symptom finder that ranks every cause across all zones, weighting rare words and always surfacing emergency warnings first",
+          "skills": [
+            "Search",
+            "TypeScript"
+          ]
+        },
+        {
+          "id": "b_anat_5",
+          "text": "Set up GitHub Actions CI that runs lint, a content check and 32 symptom-search tests on every push and publishes only if all pass",
+          "skills": [
+            "GitHub Actions",
+            "CI/CD"
+          ]
+        },
+        {
+          "id": "b_anat_6",
+          "text": "Made it work on phones and for accessibility: bottom-sheet layout, keyboard focus, screen-reader states and reduced-motion support",
+          "skills": [
+            "Accessibility",
+            "Responsive Design"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "r_ygo",
+      "kind": "project",
+      "title": "YGO Duel Hub: Card Library, Deck Builder and Online Dueling",
+      "org": "",
+      "location": "",
+      "start": "2026-11",
+      "end": "Present",
+      "bullets": [
+        {
+          "id": "b_ygo_1",
+          "text": "Built a Yu-Gi-Oh! card library, deck builder and online dueling platform on Cloudflare (Workers, D1, Durable Objects), live at ygo-platform.stevenbliu.workers.dev; ported from my Python command-line tool",
+          "skills": [
+            "TypeScript",
+            "React",
+            "Hono",
+            "Cloudflare Workers",
+            "D1",
+            "Durable Objects"
+          ]
+        },
+        {
+          "id": "b_ygo_2",
+          "text": "Ran EDOPro's C++ rules engine as WebAssembly for rules-enforced duels, with ~13.5k card scripts stored in D1; duels run in the host's browser to stay on the free plan, switchable to the server",
+          "skills": [
+            "WebAssembly",
+            "Durable Objects",
+            "D1"
+          ]
+        },
+        {
+          "id": "b_ygo_3",
+          "text": "Imported ~14.6k cards from the YGOPRODeck API and built a library that renders card batches as they arrive with virtualized grid and list views",
+          "skills": [
+            "React",
+            "Virtualization",
+            "REST APIs"
+          ]
+        },
+        {
+          "id": "b_ygo_4",
+          "text": "Built accounts and deck saving (D1 for accounts, browser storage for guests) and a format checker showing per-card points against the TCG Genesys 100-point cap",
+          "skills": [
+            "Authentication",
+            "D1"
+          ]
+        },
+        {
+          "id": "b_ygo_5",
+          "text": "Served card images through the Workers Cache API instead of object storage, keeping hosting free",
+          "skills": [
+            "Cloudflare Workers",
+            "Caching"
+          ]
+        }
+      ]
+    }
+  ]
+}

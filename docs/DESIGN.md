@@ -44,7 +44,7 @@ Non-goals: multi-user, auto-submitting applications, scraping LinkedIn/Indeed.
 | D24 | Experience coach: asks me up to 3 questions per weak bullet; the improved bullet may use only the original + my answers and is checked like any rewrite; I accept before it's saved | Better input is the biggest quality lever and stays grounded because facts come from me | Decided (chosen in chat 2026-12-06); built |
 | D25 | Company info: I paste text or give a URL the Worker fetches; stored on the job, treated as untrusted data, usable only for facts about the company, cited as "company" | Letters get specific without the model inventing company facts | Decided (chosen in chat 2026-12-06); built |
 | D26 | Outcome tracking: when a job moves to "applied", record which resume/letter version was sent; stats group callback rate by prompt version, mode and passes | The only true quality signal, slow but real | Decided (chosen in chat 2026-12-06); built |
-| D15 | Real personal data stays out of git (`eval/private/` gitignored); tests/evals use a fictional fixture person | Repo hygiene even though the repo is private | Proposed |
+| D15 | My real experience bank is published in `data/bank.json` (public repo); drafts and scratch stay in `eval/private/` (gitignored); tests/evals still use the fictional fixture person | Everything in the bank is already on my public resume, and keeping it in git makes it versioned and reloadable (`npm run seed`). Tests stay fictional so they don't change when my bank does | Decided (2026-12-08, changed from "keep out of git") |
 
 ## Architecture
 

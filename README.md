@@ -28,6 +28,12 @@ npm test               # unit tests, no network
 npm run typecheck
 ```
 
+## My experience bank
+
+`data/bank.json` is my real experience bank (roles, bullets, skills). With the app running (`npm run dev`),
+`npm run seed` loads it, replacing whatever roles and bullets are in the local database. To use the app for
+yourself, replace that file with your own or start empty and use the Import tab.
+
 ## Headless UI checks
 
 With the eval server running (`npm run dev:eval`), `npm run e2e` drives system Chrome headless (GPU flags)
