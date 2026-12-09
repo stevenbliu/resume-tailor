@@ -9,3 +9,4 @@
 - 2026-12-06: Polish: auto one-page fit + trim, grouped skills, company info (paste or fetch) for letters
 - 2026-12-06: Outcome tracking: sent versions recorded on "applied", callback stats card by resume version
 - 2026-12-08: Seeded my real bank (15 roles, 75 bullets) from resume + notes; source JSON in eval/private/ (gitignored)
+- 2026-12-08: Coached Leidos/AIMdyn bullets; added Rift Stats, Light Fingers, Anatomy Explorer, YGO Duel Hub and rebuilt Catan from repos (19 roles, 98 bullets)

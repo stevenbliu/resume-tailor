@@ -1,6 +1,5 @@
 # TODO (queue: top = next)
 
-- Coach my weak bullets (answer coach questions, accept rewrites) — done when no bullet scores ≥ 3
 - Tailor for 3 real postings and fix what's annoying — done when I'd send the output as-is
 - Re-run eval on a copy of the real bank (retrieve vs full) — done when D4 confirmed or changed
 - Eval: grow to 10+ postings and finish gpt-oss run incl. injection job — done when all 3 models have 8/8 runs
